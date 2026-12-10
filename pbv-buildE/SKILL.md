@@ -19,7 +19,7 @@ pr: false
 
 1. **接单**：派生提示即工单，确认票号、分支、基点 SHA、worktree 路径、覆盖的验收标准 `{seq}.acc{M}`、逐项判据。
 2. **定位**：`git rev-parse --show-toplevel` 必须等于指定 worktree，`git branch --show-current` 必须等于指定分支。不符立即停并回报。
-3. **先红后绿**：按 `tdd` 先写失败测试确认红，再改实现转绿；只在列明文件内改，发现额外问题记下先不扩面。
+3. **先红后绿**：按 `implement` 实施，其中 `tdd` 先写失败测试确认红，再改实现转绿；只在列明文件内改，发现额外问题记下先不扩面。
 4. **自审**：动手改完先按 `code-review` 两轴（Standards / Spec）自审，规范问题就地修，spec 不符回报 buildM。
 5. **验证**：跑门与测试取真实 rc；管道场景用 `PIPESTATUS[0]`，不取 `cmd | tail` 的 rc。负控必须真红，并给反向读数。一段都没真跑过 → 记 `INCONCLUSIVE`，不得写「通过」。
 6. **提交**：**每项一个 commit**，commit 说明写清「改了什么 + 命令 + rc + 关键读数 + 覆盖的 acc」。提交前 `git diff` 自检只含列明文件，不含他人的改动。

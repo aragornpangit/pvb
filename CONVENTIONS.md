@@ -128,7 +128,7 @@ print(hit[0]["handle"])
 | `pr` | deployE | 提交合并请求 |
 | Brave Search 等 MCP | analysisM / analysisE | 渠道检索的补充来源 |
 
-引用这些技能时**一律删除其 frontmatter 里的 `disable-model-invocation` 字段**：该字段让技能只能被人工 `/` 调起，子代理派生时调不到，工作流会静默退化成「agent 自己瞎猜」。机检 S19 会对本仓出现该字段直接判 FAIL。
+引用这些技能时**一律删除其 frontmatter 里的 `disable-model-invocation` 字段**：该字段让技能只能被人工 `/` 调起，子代理派生时调不到，工作流会静默退化成「agent 自己瞎猜」。机检 S19 会对本仓出现该字段直接判 FAIL；S20 逐角色校验「该用的技能确实被点名」。
 
 ## 验证语义（verifyM 与 planM 共用的判据口径）
 

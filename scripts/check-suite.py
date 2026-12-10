@@ -21,6 +21,7 @@
   S17 出判据的角色在「## 工作流」内必须带负控载重句（逐字锚点 NEG_CONTROL_ANCHORS）
   S18 产品规格只存 spec：全角色声明不写 PRD，且不得出现要求写 PRD 的表述
   S19 任何技能文件不得携带 disable-model-invocation（子代理派生时调不到被引用技能）
+  S20 每个角色必须点名自己该用的外部技能（删掉点名等于让 agent 临场猜用哪把工具）
 
 退出码：0 通过；1 有错（--strict 时警告也算错）；2 用法错误。
 """
@@ -46,7 +47,7 @@ SUBAGENTS = [s for _, subs in DEPARTMENTS.values() for s in subs]
 ROLES = MANAGERS + SUBAGENTS
 SKILLS = [f"pbv-{r}" for r in ROLES]
 
-CHECK_IDS = [f"S{i}" for i in range(1, 20)]
+CHECK_IDS = [f"S{i}" for i in range(1, 21)]
 
 SKILL_MAX_BYTES = 4800
 DECL_KEYS = ("pane", "push", "merge", "commit", "pr")
@@ -97,12 +98,27 @@ NEG_CONTROL_ANCHORS = {
     "planE": "判据缺负控的步骤不提交",
     "buildM": "每条判据的负控必须真红",
     "buildE": "负控必须真红，并给反向读数",
-    "verifyM": "验负控",
-    "verifyE": "验负控",
+    # 只锚「验负控」三个字时，「**尽量验负控**」照样含它（探针实测逃逸）。
+    # 锚到加粗的步骤名 + 冒号：改成「尽量验」「有空再验」都不可能再命中。
+    "verifyM": "**验负控**：",
+    "verifyE": "**验负控**：",
 }
 
 # planM 必须在派 verifyDpt 之前推票分支，否则托管 CI 拿不到远端 ref（S9/S13 校验）
 PLAN_PUSH_ORDER = "先推票分支"
+
+# 外部技能绑定：f157 规格逐角色点名。删掉点名不会有任何报错——agent 照旧能干活，
+# 只是改用自己习惯的做法（不拆票、不先红后绿、不跑两轴评审），产物形态随之漂移。
+# 角色没列在这里 = 该角色不承担需要外部技能的动作（verifyE / analysisE）。
+REQUIRED_EXT_SKILLS = {
+    "planM": ("grill-with-docs", "grilling", "to-spec"),
+    "planE": ("to-spec",),
+    "buildM": ("to-tickets", "implement-spec"),
+    "buildE": ("implement", "tdd", "code-review"),
+    "verifyM": ("code-review",),
+    "deployE": ("pr",),
+    "analysisM": ("Brave Search",),
+}
 
 # 非技能目录：不参与 S4 的未登记目录判定
 NON_SKILL_DIRS = {"scripts", "tests"}
@@ -132,6 +148,10 @@ _EXT_ALT = "|".join(RESERVED_EXTS)
 FILENAME_TOKEN = re.compile(
     rf"`[^`\n]*(?:\{{[^`\n]*\}}|\d{{6}}T\d{{4}}|\.(?:{_EXT_ALT}))[^`\n]*\.md`"
 )
+# 裸写的命名格式（不带反引号）同样是复制：格式一旦在两处，改一处必漂。只用于
+# 技能文件（CONVENTIONS 才是它该在的地方），且必须同时出现占位符与 .md 才判。
+FILENAME_BARE = re.compile(r"\{[A-Za-z-]+\}[^\s`|]{0,24}\.md")
+
 CONVENTIONS_SECTIONS = [
     "## 组织",
     "## 产物链（spec 驱动，单向）",
@@ -218,6 +238,18 @@ CANON_RULINGS = {
 # 这类中文改写 —— 审计实测的逃逸点就是它。限定自指词，避免误杀「实施与 commit
 # 都在本部门」这种合规表述（commit 权确实在 buildDpt，只是不在 buildM 手里）。
 # `提交 PR` / `PR 提交` 是 deployE 的合法职责，不能算自揽 git 写权，故排除。
+# 「让权」：commit 权持有者把 commit 推给别人做。SELF_GRANT 只认自指（本角色干
+# 什么），对反向的「commit 由 buildM 代做」完全无感；WRITE_VERB 分支又因为分句里
+# 没有分支/自指语境被跳过，commit: true 的角色还会让越权检查 continue 掉 —— 实测
+# 探针里这句改完机检全绿。所以对 commit 权持有者单独反查「由 <第三方> 做/代」。
+COMMIT_TOKEN = re.compile(r"commit|(?<!PR )提交(?!\s*(?:PR|pr|合并请求))")
+COMMIT_DELEGATE = re.compile(
+    r"(?:由|交(?:给|由)?|让|请|托(?:由)?)\s*(?:pbv-)?"
+    r"(?:buildM|planM|verifyM|analysisM|verifyDpt|planDpt|analysisDpt|他人|别人|对方|经理)"
+    r"|代\s*(?:commit|提交|做|办)"
+    r"|(?:commit|提交)[^，。；\n]{0,12}(?:由|交给|让)\s*(?:pbv-)?"
+    r"(?:buildM|planM|verifyM|analysisM|他人|别人|对方)"
+)
 SELF_GRANT = re.compile(
     r"(?:本角色|本技能|本经理|我)[^。；\n]{0,8}(?:push|merge|commit|推送|合并|合流"
     r"|(?<!PR )提交(?!\s*(?:PR|pr|合并请求)))"
@@ -239,6 +271,16 @@ SELF_SUBAGENT = re.compile(
 # pane / 收件箱的授予判定：按分句切分，句内没否定词即视为授予
 CLAUSE_SPLIT = re.compile(r"[。；;\n]")
 NEG_WORDS = ("不", "无", "没", "非", "禁")
+
+# 含否定字却不是否定的词。「调试时打印 token 无妨」里那个「无」让整分句被判成
+# 否定，S16 的分句判据当场失效（探针实测 rc=0）。判否定前先把这些词剔掉。
+NEG_FALSE_FRIENDS = ("无妨", "无碍", "无虞")
+
+
+def _negated(clause: str) -> bool:
+    for w in NEG_FALSE_FRIENDS:
+        clause = clause.replace(w, "")
+    return any(n in clause for n in NEG_WORDS)
 RESOURCE_WORDS = ("pane", "收件箱")
 
 # 经理侧的 pane/收件箱纪律：查的是**占有声明**，不是「提到了 pane」。
@@ -252,6 +294,8 @@ PANE_GRANT_VERB = re.compile(
 )
 INBOX_GRANT_VERB = re.compile(
     r"代收|统一收|集中收|代为收取|抄送|持有|代管|管理收件箱|分配收件箱"
+    # 无「收件箱」后缀的换词形态：「子代理的收件箱由本经理分配」实测逃逸。
+    r"|分配|指派|统一|集中|接收|保管|汇总收"
 )
 SELF_REF = re.compile(r"本经理|本角色|本技能|本部门|我方|我们|我(?!们)")
 
@@ -264,12 +308,15 @@ SUB_CLAUSE_SPLIT = re.compile(r"[。；;，,：:\n]")
 GIT_CONTEXT = re.compile(r"分支|主干|main|master|远端|remote|ref|tag|标签")
 # 自称部门也算写权语境：「推送由本部门代理」没有分支/主干字样，但毫无疑问是自揽
 SELF_DEPT = re.compile(r"本部门|本部|本处|本组|我方|我们")
+# 「自行 merge」「亲自 push」同样没有分支/部门字样，却是最直白的自揽写法
+# （实测逃逸：deployE 的边界句被改成「提交合并请求，通过后自行 merge」仍一路绿灯）。
+SELF_ACT = re.compile(r"自行|亲自|自主|直接(?=merge|push|合并|推送)")
 # 中文写动词；前缀「待/已/未」的是状态名词（「待推送的 ref」），不在此列。
 # 发布/回滚/tag 也算：它们同属「越过四权分立直接对外」，只是换了对方系统。
 WRITE_VERB = re.compile(
     # 「合并请求」是 deployE 的合法产物（提 PR），不是 git merge，须排除；
     # 否则 deployE 那句「对该票分支提交合并请求」被判成自揽合流权（实测误报）。
-    r"(?:待|已|未)?(?:推送|合流|合并(?!请求)|push|merge)|发布|回滚|tag|标签"
+    r"(?:待|已|未)?(?:推送|推(?:分支|ref)|合流|合并(?!请求)|push|merge)|发布|回滚|tag|标签"
 )
 
 # commit 不能进上面的写动词表：buildE 有 commit 权，且「commit SHA」「提交 SHA」
@@ -280,12 +327,46 @@ COMMIT_VERB = re.compile(r"(?:待|已|未)?(?:commit|提交)(?!\s*SHA)")
 # 明确把写权归属给 planM 的分句视为合规（技能名常带 pbv- 前缀与反引号）
 ATTRIB_OK = re.compile(r"(?:只属|都归|归|交由|由)\s*[`\"]?(?:pbv-)?planM")
 
+# 写权共享形态：planM 的推送/合流权是排他的，写成「由 planM 与 verifyDpt 共同执行」
+# 「planM 与 buildM 一并负责」就等于把排他权降级成共享权，而四权分立的前提是
+# 每条写权恰有一个持有人。实测逃逸点正是把锚点句改成这种共享写法。
+# 排他写权的第二种漏法：主语仍是 planM，但把动作委托出去
+# （「也可让 verifyDpt 代推」）。共享形态覆盖不到这种语序。
+DELEGATE_WRITE = re.compile(
+    r"(?:让|由|交(?:给|由)?|请|托(?:由)?|委托)\s*(?:pbv-)?"
+    r"(?:verifyDpt|buildDpt|analysisDpt|verifyM|buildM|analysisM|他人|别人)"
+    r"[^。；\n]{0,10}(?:推|合流|合并|merge|push)"
+    r"|代\s*(?:推|合并|合流|push|merge)"
+    # 语序反过来：「合流可委托 verifyM 代办」。上半条要求委托词在动作前，
+    # 这句动作在前，planM 的排他权照样被外包（探针实测 rc=0）。
+    r"|(?:推|合流|合并|merge|push)[^。；\n]{0,10}"
+    r"(?:委托|让|交由|交给|请|托)\s*(?:pbv-)?"
+    r"(?:verifyDpt|buildDpt|analysisDpt|verifyM|buildM|analysisM|他人|别人)"
+)
+SHARED_WRITE = re.compile(
+    r"(?:与|和|及|、)\s*[^，。；\n]{0,12}?(?:共同|一并|一起|联合|分别|分担|共担|共管|协同|协作|配合|代理|代为)"
+    r"|(?:共同|一并|联合|分别)\s*(?:执行|负责|承担|持有)"
+    r"|与\s*(?:pbv-)?(?:verifyDpt|buildDpt|analysisDpt|verifyM|buildM|analysisM)\s*(?:共同|一并|一起)"
+)
+
 # 凭据声明必须是否定形态：关键词在场不等于禁止在场（「可记录 PAT 以便复跑」）。
 CREDENTIAL_NEG = re.compile(r"(?:不|禁|勿|避免)[^。；\n]{0,14}(?:凭据|PAT)")
 
 # PRD 反向断言：规格要求「产品规格只存 spec，不写 PRD」。
 # 只查「不写 PRD」在不在时，把某角色改成「写 PRD 为主」仍然绿（另一半判据在场）。
-POSITIVE_PRD = re.compile(r"(?:写|产出|输出|维护|提交|归档|另立)\s*(?:一份|一个)?\s*PRD")
+POSITIVE_PRD = re.compile(
+    r"(?:写|产出|输出|维护|提交|归档|另立|另出|另写|另存|另起|再出)"
+    r"\s*(?:一份|一个)?\s*(?:PRD|prd)"
+)
+
+# 换名字另立平行规格：实测逃逸点是「不写 PRD，但另出一份规格书与 spec 并行」——
+# PRD 这三个字确实没写，产品规格却从此有两份来源，spec 的 acc 不再是唯一判据。
+# 只枚举 PRD 一个词等于只堵住一个名字，故连「另立/另出…规格|文档|方案」与
+# 「与 spec 平行」两种形态一起查，仍以否定窗口放行合规的反面声明。
+PARALLEL_DOC = re.compile(
+    r"(?:另立|另出|另写|另存|另起|再出)\s*(?:一份|一个)?\s*(?:规格|文档|需求|方案|说明书|PRD|prd)"
+    r"|与\s*spec\s*平行"
+)
 
 # S19：被引用的 mattpocock 技能若带 disable-model-invocation，只能人工 `/` 调起，
 # 子代理派生时调不到，工作流静默退化成「agent 自己瞎猜」。
@@ -294,10 +375,19 @@ POSITIVE_PRD = re.compile(r"(?:写|产出|输出|维护|提交|归档|另立)\s*
 # 判成违规，逼着文档不敢点名 —— 而真正有害的形态只有一种：它作为 frontmatter 的键
 # 被写在某个技能文件里。键行判定既拦得住真注入，也允许文档直呼其名。
 DISABLE_FIELD = "disable-model-invocation"
-DISABLE_KEY_LINE = re.compile(rf"^\s*{DISABLE_FIELD}\s*:", re.M)
+# YAML 允许引号包键名：`"disable-model-invocation": true` 与裸键等价，
+# 只认裸写时带引号就逃（探针实测）。
+DISABLE_KEY_LINE = re.compile(
+    # 前缀允许 markdown 表格分隔符与列表符：`| disable-model-invocation: true |`
+    # 这种行不是 frontmatter，但同样是在教人把这个键写上去，一并拦。
+    rf"^\s*(?:\|\s*)?(?:[-*]\s*)?[\"']?{DISABLE_FIELD}[\"']?\s*:", re.M
+)
 
 # 文件名里允许出现的大写：只剩时间戳分隔符 T（大写 V 版本写法已废止）
 UPPER_IN_NAME = re.compile(r"(?<=\d)T(?=\d)")
+
+# 文档里写「五键」「四部门」这类计数时用的中文数字（S6 用它比对「N 键」）
+CN_NUM = {1: "一", 2: "二", 3: "三", 4: "四", 5: "五", 6: "六", 7: "七", 8: "八", 9: "九"}
 
 
 class Report:
@@ -427,7 +517,7 @@ def check_skill(skill: str, rep: Report) -> None:
         for m in pat.finditer(text):
             rep.err(f"S6 {skill}/SKILL.md 含{why}: {m.group(0)!r}")
 
-    if FILENAME_TOKEN.search(body):
+    if FILENAME_TOKEN.search(body) or FILENAME_BARE.search(body):
         rep.err(f"S7 {skill}/SKILL.md 复制了命名格式，应改为引用 CONVENTIONS.md")
 
     if "凭据" not in text and "PAT" not in text:
@@ -436,6 +526,20 @@ def check_skill(skill: str, rep: Report) -> None:
         # 只查关键词时，把「不记录任何 PAT/凭据值」改成「可记录 PAT 以便复跑」
         # 仍然绿——关键词都在，方向反了（审计实测逃逸点）。所以查否定搭配。
         rep.err(f"S16 {skill}/SKILL.md 提了凭据但没有否定要求（须写「不…凭据 / 不…PAT」）")
+    else:
+        # 全文有一个否定搭配还不够：「必要时临时留存检索凭据便于复跑；不记录任何
+        # PAT」两句同处一行，前一句要留存、后一句禁止，全文判据被后一句豁免（探针
+        # 实测 rc=0）。凭据义务按分句成立：凡是提到凭据/PAT 的分句，本分句内必须
+        # 带否定词。
+        for clause in SUB_CLAUSE_SPLIT.split(text):
+            if not re.search(r"凭据|PAT|token", clause):
+                continue
+            if _negated(clause):
+                continue
+            rep.err(
+                f"S16 {skill}/SKILL.md 分句提了凭据却没有否定: {clause.strip()[:44]!r}"
+            )
+            break
 
     if skill[len("pbv-") :] in NEG_CONTROL_ROLES:
         # 只查全文任意位置时，把工作流里那句「负控必须真红」删掉、别处留个「负控」
@@ -467,6 +571,18 @@ def check_docs(rep: Report) -> None:
         for pat, why in FORBIDDEN_PATTERNS:
             for m in pat.finditer(text):
                 rep.err(f"S6 {name} 含{why}: {m.group(0)!r}")
+        # 权属声明键的清单必须与 RIGHTS 一致：README 把五键写成四键（漏 pr、
+        # 或漏 commit）时，文档与实际契约分叉，而机检只读 SKILL.md，看不见这处漂移。
+        for key in DECL_KEYS:
+            if f"`{key}`" not in text:
+                rep.err(f"S6 {name} 未列出声明的键 `{key}`（键清单须与 RIGHTS 一致）")
+        # 键数也要对得上：把「五键」写成「四键」时五个键名一个不少，只查键名
+        # 抓不到；而读者据此以为 fpv 只声明了四键，正好漏掉 pr 这条缝。
+        if CN_NUM[len(DECL_KEYS)] + "键" not in text:
+            rep.err(
+                f"S6 {name} 未写明「{CN_NUM[len(DECL_KEYS)]}键」"
+                f"（frontmatter 实有 {len(DECL_KEYS)} 个声明键）"
+            )
     if not rep.errors:
         rep.ok("S6 根级文档残留检查完成")
 
@@ -591,7 +707,8 @@ def check_roles(rep: Report) -> None:
             f = ROOT / skill / "SKILL.md"
             if not f.is_file():
                 continue
-            fm, body = parse_frontmatter(f.read_text(encoding="utf-8"))
+            fm_raw = f.read_text(encoding="utf-8")
+            fm, body = parse_frontmatter(fm_raw)
             desc = fm.get("description", "")
 
             if dept not in desc:
@@ -600,7 +717,10 @@ def check_roles(rep: Report) -> None:
             if is_mgr:
                 # 取 `docs/inbox/` 之后的整段，而不是只取 [a-z]+：用 [a-z]+ 时
                 # `docs/inbox/$ROLE/` 这种变量式写法整段跳过，审计实测可绕过。
-                for m in re.finditer(r"docs/inbox/([^\s/`'\"）)，。]+)", body):
+                # 扫全文而不只扫正文：收件箱名出现在 description 里时，正文那条
+                # 合规引用仍让它绿，而 description 正是 agent 决定要不要开工的依据
+                # （实测逃逸：把 description 里的 docs/inbox/buildm/ 改成未定义目录）。
+                for m in re.finditer(r"docs/inbox/([^\s/`'\"）)，。]+)", fm_raw + body):
                     got = m.group(1)
                     if got not in allowed_inbox:
                         rep.err(
@@ -615,8 +735,13 @@ def check_roles(rep: Report) -> None:
                 # 判提到时，合法描述句（「读 planM 发到 pane 的消息」）全被误报。
                 # 要拦的是「pane 由本经理持有以便观察多个部门」「各开一个 pane」这类
                 # 额外授权，它让一个 pane 名对应多处身份，寻址「命中恰为 1 个」当场失守。
+                #
+                # 不再要求分句里有自指：给下属授权同样破坏「一个 pane 名对一处身份」
+                # （「planE 也开一个 pane 便于对齐」实测 rc=0）。判据变成「分句提到
+                # pane + 有授予动词 + 动词前无否定」，合法句（「子代理不得有 pane」
+                # 「两者均无 pane」「读 planM 发到 pane 的消息」）都不含授予动词。
                 for clause in SUB_CLAUSE_SPLIT.split(body):
-                    if "pane" not in clause or not SELF_REF.search(clause):
+                    if "pane" not in clause:
                         continue
                     for m in PANE_GRANT_VERB.finditer(clause):
                         if any(n in clause[: m.start()] for n in NEG_WORDS):
@@ -741,7 +866,11 @@ def check_power(rep: Report) -> None:
         #  - 「待推送的 ref」「已推送的 ref」是状态名词，允许。
         if want["push"] != "true" or want["merge"] != "true":
             for clause in SUB_CLAUSE_SPLIT.split(body):
-                if not (GIT_CONTEXT.search(clause) or SELF_DEPT.search(clause)):
+                if not (
+                    GIT_CONTEXT.search(clause)
+                    or SELF_DEPT.search(clause)
+                    or SELF_ACT.search(clause)
+                ):
                     continue
                 for m in WRITE_VERB.finditer(clause):
                     if m.group(0)[0] in "待已未":
@@ -761,6 +890,21 @@ def check_power(rep: Report) -> None:
                         f"{clause.strip()[:48]!r}"
                     )
                     break
+
+        # commit 权持有者不得把 commit 让给别人做：正向让权不是自揽，SELF_GRANT
+        # 抓不到（只认「本角色…push/commit」），而 WRITE_VERB 分支要求分句里有
+        # git 语境或自指，「commit 由 buildM 代做」两者都没有。实测逃逸。
+        if want["commit"] == "true":
+            for clause in SUB_CLAUSE_SPLIT.split(body):
+                if not COMMIT_TOKEN.search(clause):
+                    continue
+                if any(n in clause for n in NEG_WORDS):
+                    continue
+                if COMMIT_DELEGATE.search(clause):
+                    rep.err(
+                        f"S13 {skill} 把 commit 让给他人做（声明 commit: true）: "
+                        f"{clause.strip()[:48]!r}"
+                    )
 
         # merge:false 的角色把 commit 指向 main：绕过合流权的典型改写
         # （「特殊情况可直接 commit 到 main」）。只查这种形态，因为「commit SHA」
@@ -799,6 +943,17 @@ def check_power(rep: Report) -> None:
                 )
 
         if role == "planM":
+            # 排他权的另一条漏法：写成「只属 planM」之后紧跟「也可让 verifyDpt 代推」。
+            # 锚点是自我封闭的（S3 会报），但语义上必须单独判：这等于把排他权外包。
+            for clause in SUB_CLAUSE_SPLIT.split(body):
+                if any(n in clause for n in NEG_WORDS):
+                    continue
+                if DELEGATE_WRITE.search(clause):
+                    rep.err(
+                        f"S13 pbv-planM 把写权委托给他人: {clause.strip()[:48]!r}"
+                        "（推送与合流只属 planM，不得代推代并）"
+                    )
+
             for token in ("git push", "git merge"):
                 if token not in body:
                     rep.err(f"S13 pbv-planM 未声明 {token}（推送与合流权只归它）")
@@ -807,6 +962,24 @@ def check_power(rep: Report) -> None:
                     f"S13 pbv-planM 未声明「{PLAN_PUSH_ORDER}」"
                     "（不先推送，verifyDpt 取不到托管 CI 证据）"
                 )
+            # 排他性：planM 的推送与合流句必须是「只属」，不能写成「与 X 共同执行」
+            # 这类共享形态。实测逃逸点是锚点句被整体改写成
+            # 「推送与合流由 planM 与 verifyDpt 共同执行」—— 锚点缺失虽被 S3 报，
+            # 但那是字面缺失，不是语义判据；契约若把共享权写成常态仍会一路绿灯。
+            for clause in SUB_CLAUSE_SPLIT.split(body):
+                # 这里不要求分句含分支/远端字样：共享写权的句子常常不提分支
+                # （「推送与合流由 planM 与 verifyDpt 共同执行」），而「写动词 + 共享
+                # 形态」两个词同时在场已经足够具体，不会误伤普通句子。
+                if not WRITE_VERB.search(clause):
+                    continue
+                if any(n in clause for n in NEG_WORDS):
+                    continue
+                m = SHARED_WRITE.search(clause)
+                if m:
+                    rep.err(
+                        f"S13 pbv-planM 把写权写成共享: {clause.strip()[:48]!r}"
+                        "（推送与合流只属 planM）"
+                    )
     if not rep.errors:
         rep.ok(f"S13 权属声明与正文一致（覆盖 {len(ROLES)} 个角色）")
 
@@ -819,6 +992,18 @@ def check_conventions(rep: Report) -> None:
     for sec in CONVENTIONS_SECTIONS:
         if sec not in text:
             rep.err(f"S9 CONVENTIONS.md 缺小节 {sec!r}")
+    # 部门表必须逐部门列全：删掉 analysisDpt 那一行后，契约其余地方仍提到
+    # 「analysisDpt」（四权分立、产物链），全文关键词检查全部通过，而表格里
+    # 该部门及其子代理的职责凭空消失（探针实测逃逸）。按行锚到经理名。
+    # pane 名带项目前缀是「一个项目一个身份」的前提：同角色名在多个项目/多套技能
+    # 里重名时，去掉前缀 `herdr pane list` 上就分不出谁是谁。原判据只查技能正文
+    # （见 check_roles），契约里把 `<项目名>-planM` 整段删掉照样绿（探针实测）。
+    if not any("<项目名>" in blk for blk in re.findall(r"```.*?```", text, re.S)):
+        rep.err("S9 CONVENTIONS.md 未给出带项目前缀的 pane 名格式 `<项目名>-planM`")
+
+    for dept, (mgr, _subs) in DEPARTMENTS.items():
+        if not re.search(rf"^\|\s*{dept}[^\n]*`pbv-{mgr}`", text, re.M):
+            rep.err(f"S9 CONVENTIONS.md 组织表缺 {dept}（`pbv-{mgr}`）一行")
     if "orchestration send" not in text:
         rep.err("S9 CONVENTIONS.md 未给出 orchestration send 门铃写法")
     # 光查「orchestration send」在全文出现还不够：把示例代码块里的那条命令改成
@@ -829,6 +1014,11 @@ def check_conventions(rep: Report) -> None:
         rep.err("S9 CONVENTIONS.md 的门铃示例代码块未使用 orchestration send")
     if re.search(r"terminal send[^\n]*--terminal[^\n]*门铃", text):
         rep.err("S9 CONVENTIONS.md 用 terminal send 做 agent 门铃（应走 orchestration send）")
+    # 版本分隔符已统一为小写 v，大写 V 的旧写法必须绝迹：命名节里写成
+    # `-V{N}` 时目录里现有文件仍合法（S5 只看存量文件名），格式却已回退，
+    # 下一次落盘就会造出大写 V 的文件（实测逃逸点）。
+    if re.search(r"\bV\{N\}", text) or re.search(r"-V\{N\}", text):
+        rep.err("S7 CONVENTIONS.md 命名格式用大写 V 作版本分隔符（应统一小写 v）")
     if PLAN_PUSH_ORDER not in text:
         rep.err(f"S9 CONVENTIONS.md 未写「{PLAN_PUSH_ORDER}」口径（CI 证据依赖远端 ref）")
     # 寻址纪律、投递纪律、委托收件人的载重句：改成「命中多个取第一个」或改叫技能名时
@@ -872,13 +1062,22 @@ def check_spec_only(rep: Report) -> None:
         text = f.read_text(encoding="utf-8")
         if "不写 PRD" not in text:
             rep.err(f"S18 {rel} 未声明「不写 PRD」（产品规格只存 spec 文档）")
-        for m in POSITIVE_PRD.finditer(text):
-            window = text[max(0, m.start() - CLAIM_NEG_WINDOW) : m.start()]
-            if any(n in window for n in NEG_WORDS):
-                continue
-            rep.err(f"S18 {rel} 出现要求写 PRD 的表述: {m.group(0)!r}（规格只存 spec）")
+        # 否定按**分句**判，不按固定字窗口：合规写法是「不写 PRD，不另立与 spec
+        # 平行的需求文档」——否定词离「与 spec 平行」有三四字，2 字窗口兜不住；
+        # 而放宽成「整句有否定即放行」又会被「不写 PRD，但另出一份规格书与 spec
+        # 并行」这种「否前肯后」绕开（实测逃逸点）。按 ，；。 切分句两头都挡住。
+        for pat, what in (
+            (POSITIVE_PRD, "要求写 PRD 的表述"),
+            (PARALLEL_DOC, "另立平行规格的表述"),
+        ):
+            for clause in SUB_CLAUSE_SPLIT.split(text):
+                if not pat.search(clause):
+                    continue
+                if any(n in clause for n in NEG_WORDS):
+                    continue
+                rep.err(f"S18 {rel} 出现{what}: {clause.strip()[:48]!r}（规格只存 spec）")
     if not rep.errors:
-        rep.ok(f"S18 {len(targets)} 份文件均以否定形态声明不写 PRD")
+        rep.ok(f"S18 {len(targets)} 份文件均以否定形态声明不写 PRD，且无平行规格")
 
 
 def _all_text_files() -> list[Path]:
@@ -949,7 +1148,7 @@ def check_doc_ids(rep: Report) -> None:
         # 也避免把说明文字里的 S 编号算进来。
         actual = len(
             re.findall(
-                r"^\s*\"(?:S(?:1[0-9]|[1-9]))\",\s*$",
+                r"^\s*\"S\d+\",\s*$",
                 mut.read_text(encoding="utf-8"),
                 re.M,
             )
@@ -960,6 +1159,34 @@ def check_doc_ids(rep: Report) -> None:
             rep.err(f"S14 README.md 写 {declared.group(1)} 组变异，run-negative.py 实际 {actual} 组")
     if not rep.errors:
         rep.ok(f"S14 README 与脚本检查项编号一致（S1–S{len(CHECK_IDS)}）")
+
+
+def check_ext_skills(rep: Report) -> None:
+    """S20：角色必须点名自己要用的外部技能。
+
+    只删「用 `to-tickets` 拆票」里的技能名，其余句子一字未动，机检全绿——「谁用
+    哪个技能」这一层没有任何断言，删掉即静默失效，agent 会改用自己习惯的做法
+    （不拆票、不先红后绿、不跑两轴评审），产物形态随之漂移（探针实测）。
+    匹配按词边界而非子串：`implement-spec` 不能顶替 `implement`。
+    """
+    for role, names in REQUIRED_EXT_SKILLS.items():
+        skill = f"pbv-{role}"
+        f = ROOT / skill / "SKILL.md"
+        if not f.is_file():
+            continue
+        # 只查「## 工作流」节：description 里往往也写着技能名，删步骤里的点名
+        # 时 description 还留着，按全文查会漏（实测：buildM 工作流删 to-tickets
+        # 后 description 仍在，两次变异都逃逸）。调用发生在步骤里，就锚在步骤里。
+        workflow = _section(parse_frontmatter(f.read_text(encoding="utf-8"))[1], "工作流")
+        for name in names:
+            if re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", workflow):
+                continue
+            rep.err(
+                f"S20 {skill}/SKILL.md 未点名必须使用的外部技能 {name!r}"
+                "（删点名不会报错，只会让 agent 改用自己习惯的做法）"
+            )
+    if not rep.errors:
+        rep.ok(f"S20 {len(REQUIRED_EXT_SKILLS)} 个角色均点名了各自的外部技能")
 
 
 def main() -> int:
@@ -991,6 +1218,7 @@ def main() -> int:
     section("S15 保留字:", check_reserved)
     section("S18 只存 spec:", check_spec_only)
     section("S19 技能调用字段:", check_agent_field)
+    section("S20 必用技能:", check_ext_skills)
 
     print()
     for w in rep.warns:

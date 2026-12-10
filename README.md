@@ -77,9 +77,9 @@ mkdir -p docs/plan/spec docs/build docs/verify docs/analysis docs/handoff \
 ## 校验
 
 ```bash
-python3 scripts/check-suite.py            # S1–S19
+python3 scripts/check-suite.py            # S1–S20
 python3 scripts/check-suite.py --strict   # 警告也算失败，用于 CI
-python3 scripts/run-negative.py           # 负控回归：48 组变异必须全部让机检变红
+python3 scripts/run-negative.py           # 负控回归：70 组变异必须全部让机检变红
 ```
 
 退出码：`0` 通过，`1` 有错，`2` 用法错误。检查项见脚本头部注释。
@@ -108,7 +108,7 @@ pbv-verifyE/SKILL.md        验证工程师（子代理）
 pbv-deployE/SKILL.md        部署工程师（子代理，跑 CI/CD、提 PR）
 pbv-analysisM/SKILL.md      调研分析部门经理
 pbv-analysisE/SKILL.md      调研与分析工程师（子代理）
-scripts/check-suite.py      结构机检（S1–S19）
+scripts/check-suite.py      结构机检（S1–S20）
 scripts/run-negative.py     负控回归（证明机检抓得住错误）
 scripts/pre-commit          提交前钩子（装到 .git/hooks/pre-commit）
 ```

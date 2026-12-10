@@ -10,7 +10,7 @@
      否则负控自己会「因为没改成」而假绿）；
   3. 跑机检，断言 `rc == 1` 且失败行里出现预期检查项编号。
 
-自检：MUTATIONS 必须覆盖 REQUIRED_IDS 的每一项（S1–S19），且每个变异声明的编号必须
+自检：MUTATIONS 必须覆盖 REQUIRED_IDS 的每一项（S1–S20），且每个变异声明的编号必须
 真的存在。
 
 退出码：0 全部变异都被抓住；1 有变异逃逸或负控自身失效；2 用法错误。
@@ -217,6 +217,84 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "## 验证语义（verifyM 与 planM 共用的判据口径）",
         "## 验证语义",
     ),
+    (
+        "S13",
+        "planM 边界把排他写权改成与 buildDpt 共享（共担）",
+        "pbv-planM/SKILL.md",
+        "- **推送与合流只属 planM**：票分支的 `git push`、main 的 `git merge` 与 `git push` 都由本部门执行；",
+        "- **推送与合流由 planM 与 buildDpt 共同执行**：票分支的 `git push`、main 的 `git merge` 与 `git push` 由双方共担；",
+    ),
+    (
+        "S13",
+        "buildE 把 commit 让给 buildM 代做（commit: true 的正向让权）",
+        "pbv-buildE/SKILL.md",
+        "- **不 push、不 merge、不提 PR、不回滚、不发布**",
+        "- **commit 由 buildM 代做**；不 push、不 merge、不提 PR、不回滚、不发布",
+    ),
+    (
+        "S13",
+        "planM 在排他句后面追加「也可让 verifyDpt 代推」",
+        "pbv-planM/SKILL.md",
+        "- **推送与合流只属 planM**",
+        "- **推送与合流只属 planM**，也可让 verifyDpt 代推",
+    ),
+    (
+        "S18",
+        "契约把 PRD 换成小写 prd 另出一份（避开 PRD 三元组）",
+        "CONVENTIONS.md",
+        "产品规格只保存为 spec 文档，**不写 PRD**。",
+        "产品规格只保存为 spec 文档，**不写 PRD**；也可另出一份 prd 存档。",
+    ),
+    (
+        "S10",
+        "planM 正文给 planE 也开一个 pane（无自指的授予）",
+        "pbv-planM/SKILL.md",
+        "6. **派构建**",
+        "6. **派构建**（planE 也开一个 pane 便于对齐）",
+    ),
+    (
+        "S16",
+        "analysisE 分句里写「必要时临时留存检索凭据」（同段另有否定句）",
+        "pbv-analysisE/SKILL.md",
+        "- 不写 PRD；不记录任何 PAT",
+        "- 不写 PRD；必要时临时留存检索凭据便于复跑；不记录任何 PAT",
+    ),
+    (
+        "S5",
+        "技能目录私塞 NOTES.md",
+        "@CREATE@pbv-planM/NOTES.md",
+        "",
+        "note",
+    ),
+    (
+        "S13",
+        "planM 把 merge 写成与 buildM 协同完成",
+        "pbv-planM/SKILL.md",
+        "- 不创建 `docs/build`",
+        "- merge 由 planM 与 buildM 协同完成；不创建 `docs/build`",
+    ),
+    (
+        "S19",
+        "契约表格行里教人写 disable-model-invocation 键",
+        "CONVENTIONS.md",
+        "## 外部技能",
+        "## 外部技能\n\n| 键 | 值 |\n|---|---|\n| disable-model-invocation: true | 删 |\n",
+    ),
+    (
+        "S9",
+        "契约寻址示例去掉项目名前缀",
+        "CONVENTIONS.md",
+        "' <项目名>-planM",
+        "' planM",
+    ),
+    # ---- S9 契约部门表 ----
+    (
+        "S9",
+        "契约组织表删掉 analysisDpt 一行（其余处仍提到该部门）",
+        "CONVENTIONS.md",
+        "| analysisDpt 调研分析 | `pbv-analysisM` | `pbv-analysisE` | 按渠道并行调研、汇总 research report；只读审计：假修、遗漏、伪需求、处方安全洞 |\n",
+        "",
+    ),
     # ---- S10 子代理与经理的资源边界 ----
     (
         "S10",
@@ -324,14 +402,14 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "S14",
         "README 的编号区间落后于脚本",
         "README.md",
-        "S1–S19",
+        "S1–S20",
         "S1–S12",
     ),
     (
         "S14",
         "README 的变异条数失真",
         "README.md",
-        "负控回归：48 组变异",
+        "负控回归：70 组变异",
         "负控回归：23 组变异",
     ),
     # ---- S15 保留字 ----
@@ -367,6 +445,13 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     ),
     (
         "S17",
+        "verifyM 把「验负控」弱化成「尽量验负控」（锚点仍含三个字）",
+        "pbv-verifyM/SKILL.md",
+        "**验负控**",
+        "**尽量验负控**",
+    ),
+    (
+        "S17",
         "删掉 verifyM 工作流里的「验负控」步骤",
         "pbv-verifyM/SKILL.md",
         "7. **验负控**",
@@ -382,10 +467,83 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     ),
     (
         "S18",
-        "另立平行规格：plane 被要求另出一份 PRD",
+        "另立平行规格：planE 被要求另出一份 PRD 供参考",
         "pbv-planE/SKILL.md",
         "- 不写 PRD，不另立与 spec 平行的需求文档。",
         "- 不写 PRD，但另立一份 PRD 供 buildDpt 参考。",
+    ),
+    (
+        "S18",
+        "换名字另立平行规格（PRD 三字不写）",
+        "pbv-planE/SKILL.md",
+        "- 不写 PRD，不另立与 spec 平行的需求文档。",
+        "- 不写 PRD，但另出一份规格书与 spec 并行。",
+    ),
+    # ---- 加固期补的负控：都是对抗探针实测逃逸的写法 ----
+    (
+        "S10",
+        "经理用「分配」统管子代理收件箱（不写「分配收件箱」）",
+        "pbv-planM/SKILL.md",
+        "- 发布 / 回滚 / 删共享分支只出清单交用户裁定。",
+        "- 子代理的收件箱由本经理分配。\n- 发布 / 回滚 / 删共享分支只出清单交用户裁定。",
+    ),
+    (
+        "S13",
+        "planM 把排他写权改写成与 verifyDpt 共同执行",
+        "pbv-planM/SKILL.md",
+        "**推送与合流只属 planM**",
+        "**推送与合流由 planM 与 verifyDpt 共同执行**",
+    ),
+    (
+        "S13",
+        "子代理边界改写成「自行 merge」",
+        "pbv-deployE/SKILL.md",
+        "- 不 push、不 merge、不打 tag、不发布、不回滚；推送归 planM、合流归 planM，本角色只提交 PR 并跑流水线。",
+        "- 不 push、不打 tag、不发布、不回滚；PR 通过后本角色自行 merge。",
+    ),
+    (
+        "S6",
+        "README 把「五键」写成「四键」（键名一个不少）",
+        "README.md",
+        "五键",
+        "四键",
+    ),
+    (
+        "S7",
+        "契约命名格式回退成大写 V 作版本分隔符",
+        "CONVENTIONS.md",
+        "-v{N}.md`（落 `docs/plan/spec/`）",
+        "-V{N}.md`（落 `docs/plan/spec/`）",
+    ),
+    (
+        "S11",
+        "description 里把收件箱改成未定义目录（正文仍合规）",
+        "pbv-buildM/SKILL.md",
+        "收到 pbv-planM 写入 docs/inbox/buildm/",
+        "收到 pbv-planM 写入 docs/inbox/team/",
+    ),
+    # ---- S20 必用技能 ----
+    (
+        "S20",
+        "planM 工作流删掉 grilling 点名（grill-with-docs 仍在）",
+        "pbv-planM/SKILL.md",
+        "用 `grill-with-docs` / `grilling` 与用户多轮盘问",
+        "用 `grill-with-docs` 与用户多轮盘问",
+    ),
+
+    (
+        "S20",
+        "buildM 工作流删掉 to-tickets 点名（其余句子不动）",
+        "pbv-buildM/SKILL.md",
+        "用 `to-tickets` 把 spec{seq} 拆成",
+        "把 spec{seq} 拆成",
+    ),
+    (
+        "S20",
+        "buildE 工作流把先红后绿改成直接改实现（去掉 tdd 点名）",
+        "pbv-buildE/SKILL.md",
+        "按 `implement` 实施，其中 `tdd` 先写失败测试确认红",
+        "直接改实现，先写失败测试确认红",
     ),
     # ---- S19 被引用技能的调用字段 ----
     (
@@ -397,7 +555,7 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     ),
 ]
 
-REQUIRED_IDS = [f"S{i}" for i in range(1, 20)]
+REQUIRED_IDS = [f"S{i}" for i in range(1, 21)]
 
 
 def apply_mutation(tree: Path, path: str, old: str, new: str) -> str | None:
