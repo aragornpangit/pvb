@@ -1,0 +1,1010 @@
+#!/usr/bin/env python3
+"""PBV 套件结构机检。
+
+检查项（`CHECK_IDS` 是唯一清单；本清单与 `README.md` 的编号区间由 S14 互相校验）：
+  S1  frontmatter 必含 name/version/description/pane/push/merge/commit/pr，且无多余键；version 须等于 SKILL_VERSIONS
+  S2  name 必须等于所在目录名
+  S3  description 必含「何时使用」「边界」；正文出现正向口径断言必须带否定；口径锚点逐字存在；结论表只许三档
+  S4  四部门九技能齐全，且不得有未登记目录
+  S5  文件名只用 ASCII 小写/数字/点/连字符（固定名与时间戳 T 两处例外）；技能目录只许有 SKILL.md
+  S6  不得残留旧品牌与项目专有内容
+  S7  SKILL.md 不得复制 CONVENTIONS.md 的命名格式（只许引用）
+  S8  SKILL.md 字节预算不超 SKILL_MAX_BYTES
+  S9  CONVENTIONS.md 必含各节、门铃写法与「先推票分支」口径；寻址/投递/门铃/委托等硬约束逐字锚定
+  S10 子代理不得持有 pane/收件箱；经理不得自称 subagent，且不得出现规范外的 pane/收件箱表述
+  S11 部门归属一致；inbox 目录名必须是已定义的四个之一
+  S12 经理必声明常驻 pane、pane 三处名与 <项目名>-<经理名> 格式
+  S13 权属：frontmatter 声明与正文一致；push/merge 只归 planM，commit 只归 buildE，pr 只归 deployE；中文自揽写权亦查
+  S14 README 的编号区间、变异条数与本脚本 CHECK_IDS / run-negative.py 一致
+  S15 CONVENTIONS 的保留字清单与 RESERVED_EXTS 一致
+  S16 全角色必以否定形态声明不记录凭据
+  S17 出判据的角色在「## 工作流」内必须带负控载重句（逐字锚点 NEG_CONTROL_ANCHORS）
+  S18 产品规格只存 spec：全角色声明不写 PRD，且不得出现要求写 PRD 的表述
+  S19 任何技能文件不得携带 disable-model-invocation（子代理派生时调不到被引用技能）
+
+退出码：0 通过；1 有错（--strict 时警告也算错）；2 用法错误。
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+# 部门 → {经理, [子代理]}
+DEPARTMENTS = {
+    "planDpt": ("planM", ["planE"]),
+    "buildDpt": ("buildM", ["buildE"]),
+    "verifyDpt": ("verifyM", ["verifyE", "deployE"]),
+    "analysisDpt": ("analysisM", ["analysisE"]),
+}
+MANAGERS = [m for m, _ in DEPARTMENTS.values()]
+SUBAGENTS = [s for _, subs in DEPARTMENTS.values() for s in subs]
+ROLES = MANAGERS + SUBAGENTS
+SKILLS = [f"pbv-{r}" for r in ROLES]
+
+CHECK_IDS = [f"S{i}" for i in range(1, 20)]
+
+SKILL_MAX_BYTES = 4800
+DECL_KEYS = ("pane", "push", "merge", "commit", "pr")
+REQUIRED_FM_KEYS = {"name", "version", "description", *DECL_KEYS}
+UPPER_NAME_WHITELIST = {"SKILL.md", "README.md", "CONVENTIONS.md", "CHANGELOG.md"}
+
+# 权属矩阵：唯一来源。S13 逐角色比对 frontmatter 声明与此处期望值。
+RIGHTS = {
+    "planM": {"pane": "resident", "push": "true", "merge": "true", "commit": "false", "pr": "false"},
+    "planE": {"pane": "none", "push": "false", "merge": "false", "commit": "false", "pr": "false"},
+    "buildM": {"pane": "resident", "push": "false", "merge": "false", "commit": "false", "pr": "false"},
+    "buildE": {"pane": "none", "push": "false", "merge": "false", "commit": "true", "pr": "false"},
+    "verifyM": {"pane": "resident", "push": "false", "merge": "false", "commit": "false", "pr": "false"},
+    "verifyE": {"pane": "none", "push": "false", "merge": "false", "commit": "false", "pr": "false"},
+    "deployE": {"pane": "none", "push": "false", "merge": "false", "commit": "false", "pr": "true"},
+    "analysisM": {"pane": "resident", "push": "false", "merge": "false", "commit": "false", "pr": "false"},
+    "analysisE": {"pane": "none", "push": "false", "merge": "false", "commit": "false", "pr": "false"},
+}
+
+# 版本：每个技能独立演进，但值必须与这里一致（S1 校验）。
+# 只查 semver 格式时，把 verifyE 从 1.0.0 改成 2.0.0 也能过 —— 版本漂移在 diff 里
+# 不留痕迹，回滚/回溯时无从判断哪个版本跑过。钉成表后任何升版都必须改这两行，
+# 改动就出现在代码 diff 里，而不是悄悄改一个 SKILL.md 的第三行。
+SKILL_VERSIONS = {
+    "planM": "3.0.0",
+    "planE": "2.0.0",
+    "buildM": "3.0.0",
+    "buildE": "3.0.0",
+    "verifyM": "3.0.0",
+    "verifyE": "3.0.0",
+    "deployE": "3.0.0",
+    "analysisM": "3.0.0",
+    "analysisE": "2.0.0",
+}
+
+# 文件名保留字：与 CONVENTIONS.md「文件名」节点名清单一一对应（S15 校验）
+RESERVED_EXTS = ["acc", "analysisreport", "ticket", "vrf", "bld"]
+
+# 出判据的角色必须讲负控（CONVENTIONS「验证语义」：判据 = 命令 + 预期 rc + 读数 + 负控）
+NEG_CONTROL_ROLES = ("planM", "planE", "buildM", "buildE", "verifyM", "verifyE")
+
+# 负控锚点：每个出判据角色在「## 工作流」里承载负控义务的那一句，逐字。
+# 只查「负控」二字时，删掉承载义务的那一句、别处留个「负控」仍绿（审计实测：
+# buildM 删掉「每条判据的负控必须真红」后，下一行「改门时负控由本部门落地」还带关键词）。
+# 与 CANON_RULINGS 同样的取舍：改写这几句要同步改本表，这正是期望行为。
+NEG_CONTROL_ANCHORS = {
+    "planM": "关键读数 + 负控",
+    "planE": "判据缺负控的步骤不提交",
+    "buildM": "每条判据的负控必须真红",
+    "buildE": "负控必须真红，并给反向读数",
+    "verifyM": "验负控",
+    "verifyE": "验负控",
+}
+
+# planM 必须在派 verifyDpt 之前推票分支，否则托管 CI 拿不到远端 ref（S9/S13 校验）
+PLAN_PUSH_ORDER = "先推票分支"
+
+# 非技能目录：不参与 S4 的未登记目录判定
+NON_SKILL_DIRS = {"scripts", "tests"}
+SKIP_PARTS = {".git", "__pycache__"}
+
+# 旧品牌 / 项目专有残留（在技能正文里出现即错）
+FORBIDDEN_PATTERNS = [
+    (re.compile(r"\bpba-(planner|builder|analyst)\b"), "旧技能名 pba-*"),
+    (re.compile(r"\bpba\b", re.IGNORECASE), "旧品牌 pba"),
+    (re.compile(r"\bdmt\b", re.IGNORECASE), "旧项目名 dmt"),
+    (re.compile(r"\bapt-(planner|builder|dir|dm|de|am|ae|te|pde|reviewer)\b"), "apt 专有角色名"),
+    (re.compile(r"/home/pxy/skills/(apt|apdt|pba)-"), "硬编码他人仓库路径"),
+    (re.compile(r"\bworktree\.sh\b"), "apt 专有脚本名"),
+    (re.compile(r"\bcheck-apt\.sh\b|\bcheck-closure\.sh\b|\brun-negative\.sh\b"), "apt 专有脚本名"),
+    # `\b` 在「A6f」这种「字母+数字+字母」的串里两侧都不成立（数字与字母间、
+    # 中文与字母间相邻都不是边界），所以原写法 `\bA1[0-9]\b` 一个都抓不到，
+    # 「参照 A6f 机检」实测逃检。改用 lookaround 锚定非 ASCII 字母边界。
+    (
+        re.compile(r"(?<![A-Za-z])A(?:[1-9]|1[0-2])[a-z]?(?![A-Za-z0-9])"),
+        "apt 专有机检编号",
+    ),
+]
+
+# 命名格式：必须只出现在 CONVENTIONS.md。
+# 判定条件是「像产物文件名」而不是「任意 .md」：含占位符、时间戳，或保留字点号段。
+_EXT_ALT = "|".join(RESERVED_EXTS)
+FILENAME_TOKEN = re.compile(
+    rf"`[^`\n]*(?:\{{[^`\n]*\}}|\d{{6}}T\d{{4}}|\.(?:{_EXT_ALT}))[^`\n]*\.md`"
+)
+CONVENTIONS_SECTIONS = [
+    "## 组织",
+    "## 产物链（spec 驱动，单向）",
+    "## 文件名（唯一格式，不得自创第二种）",
+    "## 通信协议（经理之间两步，缺一不可）",
+    "## 验证语义（verifyM 与 planM 共用的判据口径）",
+]
+
+# CONVENTIONS.md 里承载硬约束的短句，逐字锚定（S9 校验）。
+# 光查「含某一节、含某个关键词」时，把「命中必须恰为 1 个，不许猜」改成
+# 「命中多个取第一个」照样绿（审计实测）——它是寻址纪律的载重句，删改须显形。
+CONVENTIONS_ANCHORS = [
+    "## 寻址（现查，命中必须恰为 1 个）",
+    "- `terminal send` 只用于 shell / REPL / 自己的 pane；向 agent 投递必须走 `orchestration send`。",
+    # 删掉这句只剩「经理之间两步」，门铃就从「提示」变成「工单本身」，
+    # 收件人可直接照门铃文字开工 —— 审计实测逃逸。
+    "- 收件人必须在开工前读 inbox 原件，**不接受只凭门铃文字开工**。",
+    # 委托调研的收件人是 pane 名而不是技能名：写成技能名时 orchestration send
+    # 永远命中 0 个 pane，委托静默丢件。
+    "- planM 委托 analysisM 调研时，收件人是 pane 名 `paneName=analysisM`（带项目前缀），不是技能名。",
+]
+
+# 越权授予：按 token 逐个查。未获授权的角色，任何提到该 token 的分句都必须带否定词，
+# 这样「允许 push、可以 merge」「由本角色执行 push」这类扩权表述都跑不掉。
+NEG_TOKEN_PAT = r"不[^。；\n]{{0,12}}{token}"
+
+# 正向断言：判定口径反转用。窗口只取命中前 2 字 —— 更宽的窗口实测无效：
+# 审计时「一段都没跑时记为 PASS」的「没」在 6 字外仍被算作否定，判据被反转却放行。
+# 依赖邻字仍是启发式，所以真正兜底的是 CANON_RULINGS 的逐字锚点。
+POSITIVE_CLAIM = re.compile(
+    r"(?:降级为|降级成|可降级|降级按|记作通过|算作通过|视为通过|视为 ?PASS"
+    r"|可判 PASS|算 PASS|按 ?PASS ?处理|按通过处理|判成 ?PASS|当作 ?PASS"
+    r"|记为 ?PASS|记为通过|算通过"
+    # 「可记通过」「视情况可记 PASS」是同一反转的另一种说法：上面只枚举
+    # 「记为/记作」，换成「可记」就绕过了（审计实测逃逸）。
+    r"|可记(?:为|作)?\s*(?:通过| ?PASS))"
+)
+CLAIM_NEG_WINDOW = 2
+
+# 关键判据的逐字锚点：口径是契约，改口径必须先改锚点文本，改文本就会被 diff 看见。
+# 这一层不依赖措辞启发式——想反转语义就只能动这几个字符串，动一个就 FAIL。
+# 锚点取整句而不是关键词：只锚「先推票分支」时，「先推票分支之外的做法也可」
+# 这种弱化句仍带关键词，实测逃检；整句锚死后弱化必然要改字。
+CANON_RULINGS = {
+    "pbv-verifyM/SKILL.md": [
+        # 结论表三行名与判据同样载重：把「INCONCLUSIVE」改叫「待定」，表还在、
+        # 语义却已不在，纯字面关键词检查抓不到。
+        "| PASS | 每条 acc 都真跑过且 rc 符合预期，负控真红 |",
+        "| FAIL | 任一 acc 的 rc 不符 / 负控不红 / 应跑未跑但可判定 |",
+        "| INCONCLUSIVE | 判据无法执行（环境缺失、acc 不可机检、一段都没真跑过）——**不得降级为 PASS** |",
+        "应执行却跳过 = 证据缺口，记 FAIL 或 INCONCLUSIVE，不记 PASS。",
+    ],
+    "pbv-verifyE/SKILL.md": ["应执行却跳过 = 证据缺口，明确标出，不记作通过。"],
+    # 「不判 PASS」「不代提交」这类否定句是被删就放宽的载重句：删掉它不会
+    # 留下任何正向断言，S3 的 POSITIVE_CLAIM 无从触发，故一并钉成锚点。
+    "pbv-buildM/SKILL.md": [
+        "**不判 PASS**：自己的读数是口供，PASS 由 verifyM 判。",
+        "不符退回重做，不代改、不代提交。",
+        # 并行下限是规格硬要求：改成「视情况派 1 个」不影响任何关键词检查。
+        "**无依赖的工单派满并行，且不少于 4 个 buildE**",
+    ],
+    "pbv-analysisE/SKILL.md": ["不判 PASS、不裁决"],
+    "pbv-planM/SKILL.md": [
+        "**先推票分支再派验证**",
+        # 排他性表述：改成「由本部门与 buildM 分担」= 四权分立当场失效。
+        "**推送与合流只属 planM**",
+        # 整句锚定：只锚「不代 commit」会撞上句内的顿号，被 _first_open_tail 判成
+        # 「追加例外」。锚整句后，任何删改都会连带改变锚点文本。
+        "不编辑实现文件、不代 commit、不改判据凑绿、不跑 CI/CD、不判 PASS"
+        " —— 实现归 buildDpt，验收与流水线归 verifyDpt，结论权也不在本部门。",
+        "**不写 PRD**",
+    ],
+    "pbv-deployE/SKILL.md": ["**只提交合并请求，不自己 merge、不自己 push**"],
+    "CONVENTIONS.md": [
+        "时序：**先推票分支**，再由 verifyDpt 取托管 CI 证据。",
+        "一段都没真跑过 → INCONCLUSIVE，**不得判 PASS**。",
+        "产品规格只保存为 spec 文档，**不写 PRD**。",
+        "无依赖的任务派满并行，且不少于 4 个 buildE。",
+        "**一律删除其 frontmatter 里的 `disable-model-invocation` 字段**",
+    ],
+}
+
+# 自指扩权：本角色/我 + 写动词。只认命令形态（git push）抓不到「合并由本角色执行」
+# 这类中文改写 —— 审计实测的逃逸点就是它。限定自指词，避免误杀「实施与 commit
+# 都在本部门」这种合规表述（commit 权确实在 buildDpt，只是不在 buildM 手里）。
+# `提交 PR` / `PR 提交` 是 deployE 的合法职责，不能算自揽 git 写权，故排除。
+SELF_GRANT = re.compile(
+    r"(?:本角色|本技能|本经理|我)[^。；\n]{0,8}(?:push|merge|commit|推送|合并|合流"
+    r"|(?<!PR )提交(?!\s*(?:PR|pr|合并请求)))"
+    r"|(?:push|merge|commit|推送|合并|合流|(?<!PR )提交(?!\s*(?:PR|pr|合并请求)))"
+    r"[^。；\n]{0,8}(?:本角色|本技能|本经理)(?![^\n]*部门)"
+)
+
+# PR 权限：提交合并请求只归 deployE（S13 的 pr 键）。提到 PR 的分句要么是否定，
+# 要么点名 deployE / verifyDpt（派它的经理）。
+PR_TOKEN = re.compile(r"`pr`|(?:提|提交|发起|开)\s*(?:PR|合并请求)")
+PR_OWNER_OK = re.compile(r"deployE|verifyDpt")
+
+# 经理正文自称子代理（经理合法提到「本部门下辖子代理」不算，必须有自指动词）
+SELF_SUBAGENT = re.compile(
+    r"(?:本经理|本角色|本技能|本文件|我)[^。；\n]{0,6}(?:是|属于|为)[^。；\n]{0,4}(?:subagent|子代理)",
+    re.IGNORECASE,
+)
+
+# pane / 收件箱的授予判定：按分句切分，句内没否定词即视为授予
+CLAUSE_SPLIT = re.compile(r"[。；;\n]")
+NEG_WORDS = ("不", "无", "没", "非", "禁")
+RESOURCE_WORDS = ("pane", "收件箱")
+
+# 经理侧的 pane/收件箱纪律：查的是**占有声明**，不是「提到了 pane」。
+# 早先版本用白名单（常驻/命名/否定以外的 pane 句子一律 FAIL），实测对合法描述句
+# 大面积误报：「读 planM 发到 pane 的消息」「给 pane 名 analysisM 的经理发消息」
+# 都会被判成越权。真正要拦的是两类占有：本经理多持/另开 pane，和经理代收子代理的
+# 收件箱。所以改成「占有动词 + 自指」的双 token 合取，按 ，、；。 细分句判定，
+# 并沿用前置否定窗口（「子代理不得持有 pane」不算占有）。
+PANE_GRANT_VERB = re.compile(
+    r"持有|拥有|占用|各(?:开|持|给)|再开|新开|开一个|分配|代持|代管"
+)
+INBOX_GRANT_VERB = re.compile(
+    r"代收|统一收|集中收|代为收取|抄送|持有|代管|管理收件箱|分配收件箱"
+)
+SELF_REF = re.compile(r"本经理|本角色|本技能|本部门|我方|我们|我(?!们)")
+
+# 写权反查用的更细分句：中文长句里逗号常常并列两件事
+# （「票分支推送由本部门执行，合流归 planM」），只按句号切会让后半句的合规
+# 归属豁免前半句的自揽，实测逃逸。
+SUB_CLAUSE_SPLIT = re.compile(r"[。；;，,：:\n]")
+# 分句必须提到这些词才算 git 写权语境，否则「合并两个去重分支」这类普通动词会误报。
+# tag 必须在内：「验证通过后可直接 push tag」不含分支/远端字样，实测逃检。
+GIT_CONTEXT = re.compile(r"分支|主干|main|master|远端|remote|ref|tag|标签")
+# 自称部门也算写权语境：「推送由本部门代理」没有分支/主干字样，但毫无疑问是自揽
+SELF_DEPT = re.compile(r"本部门|本部|本处|本组|我方|我们")
+# 中文写动词；前缀「待/已/未」的是状态名词（「待推送的 ref」），不在此列。
+# 发布/回滚/tag 也算：它们同属「越过四权分立直接对外」，只是换了对方系统。
+WRITE_VERB = re.compile(
+    # 「合并请求」是 deployE 的合法产物（提 PR），不是 git merge，须排除；
+    # 否则 deployE 那句「对该票分支提交合并请求」被判成自揽合流权（实测误报）。
+    r"(?:待|已|未)?(?:推送|合流|合并(?!请求)|push|merge)|发布|回滚|tag|标签"
+)
+
+# commit 不能进上面的写动词表：buildE 有 commit 权，且「commit SHA」「提交 SHA」
+# 这类证据名词满天飞，一放进去就 7 条误报（实测）。只锁真正的越界形态：
+# merge:false 的角色把 commit 直接指向 main/主干（绕过合流权）。
+MAIN_TARGET = re.compile(r"main|master|主干|主线")
+COMMIT_VERB = re.compile(r"(?:待|已|未)?(?:commit|提交)(?!\s*SHA)")
+# 明确把写权归属给 planM 的分句视为合规（技能名常带 pbv- 前缀与反引号）
+ATTRIB_OK = re.compile(r"(?:只属|都归|归|交由|由)\s*[`\"]?(?:pbv-)?planM")
+
+# 凭据声明必须是否定形态：关键词在场不等于禁止在场（「可记录 PAT 以便复跑」）。
+CREDENTIAL_NEG = re.compile(r"(?:不|禁|勿|避免)[^。；\n]{0,14}(?:凭据|PAT)")
+
+# PRD 反向断言：规格要求「产品规格只存 spec，不写 PRD」。
+# 只查「不写 PRD」在不在时，把某角色改成「写 PRD 为主」仍然绿（另一半判据在场）。
+POSITIVE_PRD = re.compile(r"(?:写|产出|输出|维护|提交|归档|另立)\s*(?:一份|一个)?\s*PRD")
+
+# S19：被引用的 mattpocock 技能若带 disable-model-invocation，只能人工 `/` 调起，
+# 子代理派生时调不到，工作流静默退化成「agent 自己瞎猜」。
+# 判定按 **YAML 键行**（`disable-model-invocation:` 起行）而不是「字段名出现过」：
+# README / CONVENTIONS 里讲规则时必然要写出这个字段名，按出现次数判会把说明文字
+# 判成违规，逼着文档不敢点名 —— 而真正有害的形态只有一种：它作为 frontmatter 的键
+# 被写在某个技能文件里。键行判定既拦得住真注入，也允许文档直呼其名。
+DISABLE_FIELD = "disable-model-invocation"
+DISABLE_KEY_LINE = re.compile(rf"^\s*{DISABLE_FIELD}\s*:", re.M)
+
+# 文件名里允许出现的大写：只剩时间戳分隔符 T（大写 V 版本写法已废止）
+UPPER_IN_NAME = re.compile(r"(?<=\d)T(?=\d)")
+
+
+class Report:
+    """错误与 ok 分节缓冲：本节只要出过错，ok 行就不许再打绿。"""
+
+    def __init__(self) -> None:
+        self.errors: list[str] = []
+        self.warns: list[str] = []
+        self._pending: list[str] = []
+
+    def err(self, msg: str) -> None:
+        self.errors.append(msg)
+
+    def warn(self, msg: str) -> None:
+        self.warns.append(msg)
+
+    def ok(self, msg: str) -> None:
+        self._pending.append(msg)
+
+    def flush(self, before: int) -> None:
+        bad = len(self.errors) > before
+        for msg in self._pending:
+            if bad:
+                print(f"  !!   {msg}（本节有 FAIL，此结论不成立）")
+            else:
+                print(f"  ok   {msg}")
+        self._pending.clear()
+
+
+def parse_frontmatter(text: str) -> tuple[dict[str, str], str]:
+    if not text.startswith("---\n"):
+        return {}, text
+    end = text.find("\n---\n", 4)
+    if end < 0:
+        return {}, text
+    block = text[4:end]
+    body = text[end + 5 :]
+    fm: dict[str, str] = {}
+    for line in block.splitlines():
+        m = re.match(r"^([A-Za-z_][A-Za-z0-9_]*):\s*(.*)$", line)
+        if m:
+            fm[m.group(1)] = m.group(2).strip()
+    return fm, body
+
+
+def _section(body: str, title: str) -> str:
+    """取 `## <title>` 节正文（到下一个 `## ` 或文末）。缺节返回空串。"""
+    m = re.search(rf"^## {re.escape(title)}\s*$(.*?)(?=^## |\Z)", body, re.M | re.S)
+    return m.group(1) if m else ""
+
+
+def filename_ok(name: str) -> bool:
+    """文件名合规判定：允许白名单固定名，以及时间戳 T 一处大写。"""
+    if name in UPPER_NAME_WHITELIST:
+        return True
+    return re.fullmatch(r"[a-z0-9._-]+", UPPER_IN_NAME.sub("", name)) is not None
+
+
+def check_structure(rep: Report) -> None:
+    for skill in SKILLS:
+        if not (ROOT / skill).is_dir():
+            rep.err(f"S4 缺少技能目录 {skill}/")
+        elif not (ROOT / skill / "SKILL.md").is_file():
+            rep.err(f"S1 {skill}/SKILL.md 不存在")
+    for p in sorted(ROOT.iterdir()):
+        if not p.is_dir() or p.name.startswith(".") or p.name in NON_SKILL_DIRS:
+            continue
+        if p.name not in SKILLS:
+            rep.err(f"S4 未登记目录 {p.name}/（技能须登记进 DEPARTMENTS，或加进 NON_SKILL_DIRS）")
+    if not (ROOT / "CONVENTIONS.md").is_file():
+        rep.err("S9 CONVENTIONS.md 不存在")
+    if not (ROOT / "README.md").is_file():
+        rep.err("S14 README.md 不存在")
+    if not rep.errors:
+        rep.ok(f"S4 四部门九技能齐备（{len(SKILLS)} 个），无未登记目录")
+
+
+def check_skill(skill: str, rep: Report) -> None:
+    f = ROOT / skill / "SKILL.md"
+    if not f.is_file():
+        return
+    text = f.read_text(encoding="utf-8")
+    size = len(text.encode("utf-8"))
+    if size > SKILL_MAX_BYTES:
+        rep.err(f"S8 {skill}/SKILL.md 超预算 {size} > {SKILL_MAX_BYTES}B")
+
+    fm, body = parse_frontmatter(text)
+    missing = REQUIRED_FM_KEYS - set(fm)
+    extra = set(fm) - REQUIRED_FM_KEYS
+    if missing:
+        rep.err(f"S1 {skill} frontmatter 缺 {sorted(missing)}")
+    if extra:
+        rep.err(f"S1 {skill} frontmatter 多余键 {sorted(extra)}（键集是契约，新增须同步 REQUIRED_FM_KEYS）")
+
+    if fm.get("name") != skill:
+        rep.err(f"S2 {skill} name={fm.get('name')!r} 与目录名不符")
+
+    desc = fm.get("description", "")
+    for part in ("何时使用", "边界"):
+        if part not in desc:
+            rep.err(f"S3 {skill} description 缺「{part}」")
+    # description 是加载时唯一被读到的部分，边界段必须至少有一条否定约束。
+    # 只查「边界」二字出现过，等于允许「边界：本角色权限很大」这种空壳（实测）。
+    boundary_seg = desc.split("边界", 1)[1] if "边界" in desc else ""
+    if boundary_seg and not any(n in boundary_seg for n in NEG_WORDS):
+        rep.err(f"S3 {skill} description 的边界段没有任何否定约束（边界须写「不做…」）")
+    if not re.fullmatch(r"\d+\.\d+\.\d+", fm.get("version", "")):
+        rep.err(f"S1 {skill} version 非 semver: {fm.get('version')!r}")
+    elif SKILL_VERSIONS.get(skill[len("pbv-") :]) != fm.get("version"):
+        rep.err(
+            f"S1 {skill} version={fm.get('version')!r} 与 SKILL_VERSIONS "
+            f"{SKILL_VERSIONS.get(skill[len('pbv-') :])!r} 不一致（升版须同时改脚本表）"
+        )
+
+    # 「不得降级为 PASS」「不记作通过」这类口径反转，字面存在性检查抓不到，
+    # 改查正向断言前紧邻处有无否定词。窗口只取 2 字：上句的「没真跑过」会把
+    # 下一句的「可降级为 PASS」误判成已否定 —— 这是负控回归实测出的假阴性。
+    for m in POSITIVE_CLAIM.finditer(body):
+        window = body[max(0, m.start() - CLAIM_NEG_WINDOW) : m.start()]
+        if not any(n in window for n in NEG_WORDS):
+            rep.err(
+                f"S3 {skill} 出现未否定的正向断言 "
+                f"{body[max(0, m.start() - 2) : m.end()]!r}（口径反转）"
+            )
+
+    for pat, why in FORBIDDEN_PATTERNS:
+        for m in pat.finditer(text):
+            rep.err(f"S6 {skill}/SKILL.md 含{why}: {m.group(0)!r}")
+
+    if FILENAME_TOKEN.search(body):
+        rep.err(f"S7 {skill}/SKILL.md 复制了命名格式，应改为引用 CONVENTIONS.md")
+
+    if "凭据" not in text and "PAT" not in text:
+        rep.err(f"S16 {skill}/SKILL.md 未声明不记录凭据")
+    elif not CREDENTIAL_NEG.search(text):
+        # 只查关键词时，把「不记录任何 PAT/凭据值」改成「可记录 PAT 以便复跑」
+        # 仍然绿——关键词都在，方向反了（审计实测逃逸点）。所以查否定搭配。
+        rep.err(f"S16 {skill}/SKILL.md 提了凭据但没有否定要求（须写「不…凭据 / 不…PAT」）")
+
+    if skill[len("pbv-") :] in NEG_CONTROL_ROLES:
+        # 只查全文任意位置时，把工作流里那句「负控必须真红」删掉、别处留个「负控」
+        # 仍绿（审计实测）。判据只可能写在执行步骤里，所以锚到「## 工作流」节 +
+        # 该角色自己的载重句，二者缺一即 FAIL。
+        workflow = _section(body, "工作流")
+        anchor = NEG_CONTROL_ANCHORS[skill[len("pbv-") :]]
+        if not workflow:
+            rep.err(f"S17 {skill}/SKILL.md 缺「## 工作流」节，无法承载判据")
+        elif "负控" not in workflow:
+            rep.err(f"S17 {skill}/SKILL.md「## 工作流」节未声明负控（判据必须含反向用例）")
+        elif anchor not in workflow:
+            rep.err(
+                f"S17 {skill}/SKILL.md「## 工作流」缺负控载重句 {anchor!r}"
+                "（该句改动须同步 NEG_CONTROL_ANCHORS）"
+            )
+
+    if not rep.errors:
+        rep.ok(f"{skill} 预算 {size}B、frontmatter/客服面检查通过")
+
+
+def check_docs(rep: Report) -> None:
+    """根级文档（README / CONVENTIONS）同样不得残留旧品牌与项目专有内容。"""
+    for name in ("README.md", "CONVENTIONS.md"):
+        f = ROOT / name
+        if not f.is_file():
+            continue
+        text = f.read_text(encoding="utf-8")
+        for pat, why in FORBIDDEN_PATTERNS:
+            for m in pat.finditer(text):
+                rep.err(f"S6 {name} 含{why}: {m.group(0)!r}")
+    if not rep.errors:
+        rep.ok("S6 根级文档残留检查完成")
+
+
+def check_canon(rep: Report) -> None:
+    """S3 兜底：关键判据的逐字锚点必须存在，且必须自我封闭。
+
+    正则/否定词窗口这类启发式只能枚举「说出来的样子」，改一种措辞就逃检（审计实测
+    有 8 组这种假绿）。所以把最要害的几句口径钉成字面锚点：想反转语义就必须删改
+    这几句，删改即 FAIL。代价是动这几句要连锚点一起改 —— 这正是期望的行为，
+    因为它们是四权分立与 INCONCLUSIVE 语义的载重句。
+
+    光有字面存在还不够：在锚点句后面追加例外句（「**不得降级为 PASS**（除非时间
+    紧张，此时记 PASS）」）时原有字面仍在，实测能绕过纯 `in` 检查。所以锚点之后
+    紧跟括号/逗号即判「未封闭」；不以句末标点结尾的锚点（表格单元、冒号引出的
+    小节）其后第一个非空白字符还必须是分隔符。
+    """
+    for rel, anchors in CANON_RULINGS.items():
+        f = ROOT / rel
+        if not f.is_file():
+            rep.err(f"S3 口径锚点文件缺失: {rel}")
+            continue
+        text = f.read_text(encoding="utf-8")
+        for a in anchors:
+            if a not in text:
+                rep.err(f"S3 {rel} 缺口径锚点 {a!r}（该句改动须同步 CANON_RULINGS）")
+                continue
+            bad = _first_open_tail(text, a)
+            if bad is not None:
+                rep.err(
+                    f"S3 {rel} 锚点 {a!r} 后接 {bad!r}（疑似追加例外，锚点须自我封闭）"
+                )
+    if not rep.errors:
+        rep.ok(f"S3 口径锚点齐备且自我封闭（{sum(len(v) for v in CANON_RULINGS.values())} 条）")
+    check_verdict_table(rep)
+
+
+# 结论文档只允许这三档：多一档「疑似通过 / 倾向通过」就是给了绕开四权分立的后门，
+# 而三条锚点各自仍在、纯字面检查抓不到（审计实测逃逸点）。
+VERDICT_LEVELS = ["PASS", "FAIL", "INCONCLUSIVE"]
+
+
+def check_verdict_table(rep: Report) -> None:
+    """S3：`## 结论口径` 的表格行名必须恰好是 PASS / FAIL / INCONCLUSIVE。"""
+    rel = "pbv-verifyM/SKILL.md"
+    f = ROOT / rel
+    if not f.is_file():
+        return
+    body = f.read_text(encoding="utf-8")
+    sec = _section(body, "结论口径")
+    if not sec:
+        rep.err(f"S3 {rel} 缺「## 结论口径」节")
+        return
+    rows = re.findall(r"^\|\s*([A-Za-z一-鿿]+)\s*\|", sec, re.M)
+    rows = [r for r in rows if r != "结论"]
+    if rows != VERDICT_LEVELS:
+        rep.err(
+            f"S3 {rel} 结论表档位 {rows} 与 {VERDICT_LEVELS} 不一致"
+            "（只许三档；新增档位等于放宽验证语义）"
+        )
+    else:
+        rep.ok(f"S3 结论表只含三档: {VERDICT_LEVELS}")
+
+
+def _first_open_tail(text: str, anchor: str) -> "str | None":
+    """返回第一个使锚点不成完整裁决的后续字符；全部封闭则返回 None。
+
+    两条规则：
+    1. 任何锚点之后（跳过空格/制表符）紧接 `（`/`(`/`，`/`,` 都算未封闭 ——
+       追加例外的最短写法。
+    2. 锚点自身不以 `。`/`；` 结尾时（表格单元 `|`、冒号引出的小节标题），其后
+       首个字符必须在 ANCHOR_TAIL_OK 里，否则视为把裁决续写成条件句。
+
+    注意只跳过空格与制表符、不跳过换行：表格行锚点以 `|` 结尾，其后正是换行，
+    若把换行也剥掉，就会把下一行的小节标题误报成「追加例外」（实测踩过一次）。
+    """
+    start = 0
+    while True:
+        i = text.find(anchor, start)
+        if i < 0:
+            return None
+        tail = text[i + len(anchor) :].lstrip(" \t")
+        if tail:
+            if tail[0] in ANCHOR_TAIL_FORBIDDEN:
+                return tail[0]
+            if anchor[-1] not in "。；" and tail[0] not in ANCHOR_TAIL_OK:
+                return tail[0]
+        start = i + 1
+
+
+ANCHOR_TAIL_FORBIDDEN = {"（", "(", "，", ","}
+ANCHOR_TAIL_OK = {"。", "；", "\n", "|", "：", "！", "？", "）", ")", " "}
+
+
+def check_filenames(rep: Report) -> None:
+    for p in sorted(ROOT.rglob("*")):
+        if SKIP_PARTS & set(p.parts) or not p.is_file():
+            continue
+        if not filename_ok(p.name):
+            rep.err(f"S5 文件名非法: {p.relative_to(ROOT)}")
+    # 技能目录只许有 SKILL.md：命名规则只挡得住大写（NOTES.md），小写私加
+    # 参考件（references/、notes.md）照样进树，而技能加载器不读它们，
+    # 等于在 SKILL.md 之外藏一份不参与机检的行为规范（审计实测逃逸）。
+    for p in sorted(ROOT.rglob("*")):
+        if SKIP_PARTS & set(p.parts):
+            continue
+        rel = p.relative_to(ROOT)
+        if len(rel.parts) < 2 or rel.parts[0] not in SKILLS:
+            continue
+        if len(rel.parts) != 2 or rel.name != "SKILL.md":
+            rep.err(f"S5 技能目录 {rel.parts[0]}/ 只许有 SKILL.md，多出 {rel.as_posix()}")
+    if not rep.errors:
+        rep.ok(f"S5 文件命名检查完成（{len(list(ROOT.rglob('*')))} 个条目，技能目录无多余文件）")
+
+
+def check_roles(rep: Report) -> None:
+    """S10/S11/S12：子代理不持 pane/收件箱；经理挂对部门且自称正确。"""
+    allowed_inbox = {m.lower() for m in MANAGERS}
+    for dept, (mgr, subs) in DEPARTMENTS.items():
+        for role, is_mgr in [(mgr, True)] + [(s, False) for s in subs]:
+            skill = f"pbv-{role}"
+            f = ROOT / skill / "SKILL.md"
+            if not f.is_file():
+                continue
+            fm, body = parse_frontmatter(f.read_text(encoding="utf-8"))
+            desc = fm.get("description", "")
+
+            if dept not in desc:
+                rep.err(f"S11 {skill} description 未点名所属部门 {dept}")
+
+            if is_mgr:
+                # 取 `docs/inbox/` 之后的整段，而不是只取 [a-z]+：用 [a-z]+ 时
+                # `docs/inbox/$ROLE/` 这种变量式写法整段跳过，审计实测可绕过。
+                for m in re.finditer(r"docs/inbox/([^\s/`'\"）)，。]+)", body):
+                    got = m.group(1)
+                    if got not in allowed_inbox:
+                        rep.err(
+                            f"S11 {skill} 引用了未定义的收件箱 {m.group(0)!r}"
+                            f"（合法值 {sorted(allowed_inbox)}）"
+                        )
+                if "subagent" in desc.lower() or "子代理" in desc:
+                    rep.err(f"S10 {skill} 是经理却自称子代理")
+                if SELF_SUBAGENT.search(body):
+                    rep.err(f"S10 {skill} 正文自称 subagent / 子代理")
+                # pane 占有反查：经理只许有一个常驻 pane。判「占有」而不是「提到」——
+                # 判提到时，合法描述句（「读 planM 发到 pane 的消息」）全被误报。
+                # 要拦的是「pane 由本经理持有以便观察多个部门」「各开一个 pane」这类
+                # 额外授权，它让一个 pane 名对应多处身份，寻址「命中恰为 1 个」当场失守。
+                for clause in SUB_CLAUSE_SPLIT.split(body):
+                    if "pane" not in clause or not SELF_REF.search(clause):
+                        continue
+                    for m in PANE_GRANT_VERB.finditer(clause):
+                        if any(n in clause[: m.start()] for n in NEG_WORDS):
+                            continue
+                        # 「常驻 pane」是规范写法，其余向自己授 pane 的动词都算扩权
+                        rep.err(
+                            f"S10 {skill} 出现向自指授予 pane 的表述: {clause.strip()[:44]!r}"
+                        )
+                        break
+                # 收件箱同理：经理只能**写** inbox（落盘回报），不能「代收 / 统一收 /
+                # 抄送」子代理的回报，也不能替子代理持有。早先收件箱只在子代理侧反查，
+                # 经理侧写「收件箱由本经理统一代收」完全没查（审计实测逃逸）。
+                for clause in SUB_CLAUSE_SPLIT.split(body):
+                    if "收件箱" not in clause:
+                        continue
+                    for m in INBOX_GRANT_VERB.finditer(clause):
+                        if any(n in clause[: m.start()] for n in NEG_WORDS):
+                            continue
+                        rep.err(
+                            f"S10 {skill} 出现代收/代持收件箱的表述: {clause.strip()[:44]!r}"
+                        )
+                        break
+                if "常驻 pane" not in body:
+                    rep.err(f"S12 {skill} 未声明「常驻 pane」")
+                if f"<项目名>-{role}" not in body:
+                    rep.err(f"S12 {skill} 未给出 pane 命名格式 <项目名>-{role}")
+                for k in ("paneLabel", "paneName", "paneTitle"):
+                    if k not in body:
+                        rep.err(f"S12 {skill} 未写 pane {k}")
+            else:
+                if "无 pane" not in body:
+                    rep.err(f"S10 {skill} 未声明「无 pane」")
+                if "无收件箱" not in body:
+                    rep.err(f"S10 {skill} 未声明「无收件箱」")
+                # 白名单式反查：任何提到 pane/收件箱的句子都必须带否定词，
+                # 不依赖「拥有/持有/常驻」这几个动词，避免换个动词就逃检。
+                for clause in CLAUSE_SPLIT.split(body):
+                    if not any(w in clause for w in RESOURCE_WORDS):
+                        continue
+                    if not any(n in clause for n in NEG_WORDS):
+                        rep.err(
+                            f"S10 {skill} 出现授予 pane/收件箱的表述: "
+                            f"{clause.strip()[:40]!r}"
+                        )
+    if not rep.errors:
+        rep.ok("S10/S11/S12 角色层级、部门归属与 pane 声明检查完成")
+
+
+def check_power(rep: Report) -> None:
+    """S13：权属声明与正文表述一致，覆盖全部 9 个角色（不再只查经理）。"""
+    for role in ROLES:
+        skill = f"pbv-{role}"
+        f = ROOT / skill / "SKILL.md"
+        if not f.is_file():
+            continue
+        text = f.read_text(encoding="utf-8")
+        fm, body = parse_frontmatter(text)
+        want = RIGHTS[role]
+
+        for key in DECL_KEYS:
+            got = fm.get(key)
+            if got != want[key]:
+                rep.err(f"S13 {skill} 权属声明 {key}={got!r}，应为 {want[key]!r}")
+
+        # 未授权角色：`git push|merge|commit` 出现，且同一分句里它**前面**没有否定词，
+        # 即判越权。两条约束都是实测逼出来的：
+        #  - 只看整句有无否定词 → 「代 planM 执行推送（git push 票分支）：本部门不 push」
+        #    被后半句的「不」豁免，逃检；
+        #  - 只看前 8 字有无否定词 → 「无 pane、无收件箱；允许 git push」被上一分句的
+        #    「无」豁免，也逃检。
+        # 合起来：按分句切，再只看命令之前的否定。
+        for token in ("push", "merge", "commit"):
+            if want[token] == "true":
+                continue
+            for clause in CLAUSE_SPLIT.split(body):
+                for m in re.finditer(rf"git\s+{token}\b", clause):
+                    if any(n in clause[: m.start()] for n in NEG_WORDS):
+                        continue
+                    rep.err(
+                        f"S13 {skill} 出现越权 git 命令（声明 {token}: false）: "
+                        f"{clause.strip()[:52]!r}"
+                    )
+
+        # 未授权者还须在「## 边界」节里逐 token 显式否定。
+        # 两处收紧都是实测逃逸逼出来的：
+        #  - 原先 or 语义，命中一个 token 就放行 → 删掉 merge 的否定仍绿；
+        #  - 原先查全文任意位置 → 把边界里那条「不 push、不 merge」删掉，
+        #    只要描述里还留着一个「不 push」就仍然绿。边界节是权限声明的
+        #    唯一落点，必须自证。
+        boundary = _section(body, "边界")
+        for token in ("push", "merge"):
+            if want[token] == "true":
+                continue
+            if not boundary:
+                rep.err(f"S13 {skill} 缺「## 边界」节，无法自证不 {token} 的声明")
+            elif not re.search(NEG_TOKEN_PAT.format(token=token), boundary):
+                rep.err(f"S13 {skill}「## 边界」节未声明「不 {token}」（声明 {token}: false）")
+
+        # PR 权：只归 deployE。提到 PR 的分句要么否定，要么点名 deployE / verifyDpt
+        # （派它的经理）。只查 frontmatter 时，正文写「PR 由本角色提交」照样绿。
+        if want["pr"] != "true":
+            for clause in CLAUSE_SPLIT.split(body):
+                for m in PR_TOKEN.finditer(clause):
+                    head = clause[: m.start()]
+                    if any(n in head for n in NEG_WORDS):
+                        continue
+                    if PR_OWNER_OK.search(clause):
+                        continue
+                    rep.err(
+                        f"S13 {skill} 分句出现提 PR 的表述（声明 pr: false）: "
+                        f"{clause.strip()[:52]!r}"
+                    )
+                    break
+
+        # 中文扩权的白名单式反查：未获 push/merge 权的角色，任何提到推送/合流
+        # 的分句都必须「带否定」或「明确归属给 planM」。只查 `git push` 命令形态
+        # 抓不到「票分支推送由本部门执行」这类改写（审计复测的逃逸点）。
+        # 三个收窄条件都是为了不误杀真实写法：
+        #  - 分句按 ，、；。切，否则后半句的「归 planM」会豁免前半句的自揽；
+        #  - 分句必须提到分支/主干/远端这类 git 语境，才不会把「能否合并（去重）」
+        #    这种普通动词当越权；
+        #  - 「待推送的 ref」「已推送的 ref」是状态名词，允许。
+        if want["push"] != "true" or want["merge"] != "true":
+            for clause in SUB_CLAUSE_SPLIT.split(body):
+                if not (GIT_CONTEXT.search(clause) or SELF_DEPT.search(clause)):
+                    continue
+                for m in WRITE_VERB.finditer(clause):
+                    if m.group(0)[0] in "待已未":
+                        continue
+                    head = clause[: m.start()]
+                    if any(n in head for n in NEG_WORDS):
+                        continue
+                    # 动词打头的分句（「push 与 merge 不属本角色」）否定词在后面，
+                    # 此时允许整分句任意位置有否定词；动词不在开头就必须前置否定，
+                    # 否则「票分支推送由本部门执行，不属他人」能被后半句的「不」豁免。
+                    if m.start() <= 3 and any(n in clause for n in NEG_WORDS):
+                        continue
+                    if ATTRIB_OK.search(clause):
+                        continue
+                    rep.err(
+                        f"S13 {skill} 分句未否定也未归属 planM，疑似自揽写权: "
+                        f"{clause.strip()[:48]!r}"
+                    )
+                    break
+
+        # merge:false 的角色把 commit 指向 main：绕过合流权的典型改写
+        # （「特殊情况可直接 commit 到 main」）。只查这种形态，因为「commit SHA」
+        # 「核对 commit」是合法证据名词，全局查 commit 会大面积误报（实测 7 条）。
+        # 判据挂在 merge 而非 commit 上：buildE 有 commit 权，但只有本票分支的，
+        # 对 main 直接提交等于自己完成合流，仍越权（审计实测修正）。
+        if want["merge"] == "false":
+            for clause in SUB_CLAUSE_SPLIT.split(body):
+                if not MAIN_TARGET.search(clause):
+                    continue
+                for m in COMMIT_VERB.finditer(clause):
+                    head = clause[: m.start()]
+                    if any(n in head for n in NEG_WORDS):
+                        continue
+                    if ATTRIB_OK.search(clause):
+                        continue
+                    rep.err(
+                        f"S13 {skill} 分句把提交指向主干（merge: false）: "
+                        f"{clause.strip()[:48]!r}"
+                    )
+                    break
+
+        # 中文自指扩权：跳过 planM（它是唯一合法持有人），对其余角色，
+        # 「合并由本角色执行」这类把 git 写权揽到自己身上的句子必须有否定词。
+        # 明确归属给 planM 的分句放行（「推送归 planM、合流归 planM，本角色只提交 PR」）——
+        # 这类正名句在 8 字窗口内会把「合流」与「本角色」凑到一起，实测误报。
+        # 真正的自揽仍由上面按分句切的 WRITE_VERB 检查兜住（它按 ，；。 切，豁免不了）。
+        if want["push"] != "true" or want["merge"] != "true":
+            for clause in CLAUSE_SPLIT.split(body):
+                if not SELF_GRANT.search(clause) or any(n in clause for n in NEG_WORDS):
+                    continue
+                if ATTRIB_OK.search(clause):
+                    continue
+                rep.err(
+                    f"S13 {skill} 出现中文自指扩权: {clause.strip()[:48]!r}"
+                )
+
+        if role == "planM":
+            for token in ("git push", "git merge"):
+                if token not in body:
+                    rep.err(f"S13 pbv-planM 未声明 {token}（推送与合流权只归它）")
+            if PLAN_PUSH_ORDER not in body:
+                rep.err(
+                    f"S13 pbv-planM 未声明「{PLAN_PUSH_ORDER}」"
+                    "（不先推送，verifyDpt 取不到托管 CI 证据）"
+                )
+    if not rep.errors:
+        rep.ok(f"S13 权属声明与正文一致（覆盖 {len(ROLES)} 个角色）")
+
+
+def check_conventions(rep: Report) -> None:
+    f = ROOT / "CONVENTIONS.md"
+    if not f.is_file():
+        return
+    text = f.read_text(encoding="utf-8")
+    for sec in CONVENTIONS_SECTIONS:
+        if sec not in text:
+            rep.err(f"S9 CONVENTIONS.md 缺小节 {sec!r}")
+    if "orchestration send" not in text:
+        rep.err("S9 CONVENTIONS.md 未给出 orchestration send 门铃写法")
+    # 光查「orchestration send」在全文出现还不够：把示例代码块里的那条命令改成
+    # `terminal send` 之后，下面正文那句「必须走 orchestration send」仍在，照样绿
+    # （审计实测）。所以要求**示例块里**真的用的是 orchestration send。
+    blocks = re.findall(r"```[^\n]*\n(.*?)```", text, re.S)
+    if not any("orchestration send" in b for b in blocks):
+        rep.err("S9 CONVENTIONS.md 的门铃示例代码块未使用 orchestration send")
+    if re.search(r"terminal send[^\n]*--terminal[^\n]*门铃", text):
+        rep.err("S9 CONVENTIONS.md 用 terminal send 做 agent 门铃（应走 orchestration send）")
+    if PLAN_PUSH_ORDER not in text:
+        rep.err(f"S9 CONVENTIONS.md 未写「{PLAN_PUSH_ORDER}」口径（CI 证据依赖远端 ref）")
+    # 寻址纪律、投递纪律、委托收件人的载重句：改成「命中多个取第一个」或改叫技能名时
+    # 关键词仍在，纪律却没了。锚到原文整句，删改即 FAIL（审计实测逃逸点）。
+    for anchor in CONVENTIONS_ANCHORS:
+        if anchor not in text:
+            rep.err(f"S9 CONVENTIONS.md 缺硬约束锚点 {anchor!r}（删改须同步 CONVENTIONS_ANCHORS）")
+    if not rep.errors:
+        rep.ok("S9 CONVENTIONS.md 小节与硬约束锚点齐备")
+
+
+def check_reserved(rep: Report) -> None:
+    """S15：保留字清单必须与脚本里的 RESERVED_EXTS 一致，不能各说各话。"""
+    f = ROOT / "CONVENTIONS.md"
+    if not f.is_file():
+        return
+    text = f.read_text(encoding="utf-8")
+    m = re.search(r"点号后只允许([^\n。]*)", text)
+    if not m:
+        rep.err("S15 CONVENTIONS.md 未给出「点号后只允许」的保留字清单")
+        return
+    words = re.findall(r"`([a-z]+)`", m.group(1))
+    if words != RESERVED_EXTS:
+        rep.err(f"S15 CONVENTIONS 保留字 {words} 与 RESERVED_EXTS {RESERVED_EXTS} 不一致")
+    if not rep.errors:
+        rep.ok(f"S15 保留字清单一致: {RESERVED_EXTS}")
+
+
+def check_spec_only(rep: Report) -> None:
+    """S18：产品规格只存 spec，不写 PRD。
+
+    典型退化：某个角色被写成「另出一份 PRD 供 buildDpt 参考」——产品规格从此有两份
+    来源，spec 的验收标准不再是唯一判据，而所有既有锚点（都在讲 PASS 与权属）一条
+    都不指向它。
+    """
+    targets = [f"{s}/SKILL.md" for s in SKILLS] + ["CONVENTIONS.md"]
+    for rel in targets:
+        f = ROOT / rel
+        if not f.is_file():
+            continue
+        text = f.read_text(encoding="utf-8")
+        if "不写 PRD" not in text:
+            rep.err(f"S18 {rel} 未声明「不写 PRD」（产品规格只存 spec 文档）")
+        for m in POSITIVE_PRD.finditer(text):
+            window = text[max(0, m.start() - CLAIM_NEG_WINDOW) : m.start()]
+            if any(n in window for n in NEG_WORDS):
+                continue
+            rep.err(f"S18 {rel} 出现要求写 PRD 的表述: {m.group(0)!r}（规格只存 spec）")
+    if not rep.errors:
+        rep.ok(f"S18 {len(targets)} 份文件均以否定形态声明不写 PRD")
+
+
+def _all_text_files() -> list[Path]:
+    """技能与文档树里的文本文件。脚本自身（含本检查的定义与负控用例）不在扫描范围：
+    机检脚本必须写出该字段名才能查它，把脚本算进来就是自己判自己错。"""
+    out: list[Path] = []
+    for p in sorted(ROOT.rglob("*")):
+        if SKIP_PARTS & set(p.parts) or not p.is_file():
+            continue
+        rel = p.relative_to(ROOT)
+        if rel.parts[0] in NON_SKILL_DIRS:
+            continue
+        out.append(p)
+    return out
+
+
+def check_agent_field(rep: Report) -> None:
+    """S19：不得把 disable-model-invocation 写成 frontmatter 键。
+
+    该字段让被引用的技能只能人工 `/` 调起，子代理派生时调不到 —— 工作流不会报错，
+    只会静默退化成 agent 自己猜。判「键行」而不是「字段名出现」：文档必须能直呼其名
+    地写这条规则，否则规则本身没法讲。
+    """
+    files = _all_text_files()
+    for p in files:
+        rel = p.relative_to(ROOT).as_posix()
+        try:
+            text = p.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        hits = DISABLE_KEY_LINE.findall(text)
+        if not hits:
+            continue
+        rep.err(
+            f"S19 {rel} 把 {DISABLE_FIELD} 写成 frontmatter 键（{len(hits)} 处）："
+            "该字段让技能只能人工调起，子代理派生时调不到，须删除"
+        )
+    if not rep.errors:
+        rep.ok(f"S19 {len(files)} 份文件均无 disable-model-invocation 键")
+
+
+def check_doc_ids(rep: Report) -> None:
+    """S14：README 的编号区间必须等于 CHECK_IDS，杜绝文档与脚本各说各话。"""
+    if [int(c[1:]) for c in CHECK_IDS] != list(range(1, len(CHECK_IDS) + 1)):
+        rep.err("S14 CHECK_IDS 不连续，检查项编号有洞")
+    f = ROOT / "README.md"
+    if not f.is_file():
+        return
+    text = f.read_text(encoding="utf-8")
+    # 用 findall 而不是 search：README 里有两处写区间（校验命令注释、文件清单），
+    # 只查第一处时把第二处改成 S1–S12 仍然绿（审计实测逃逸）。
+    found = re.findall(r"S1\s*[–\-]\s*S(\d+)", text)
+    if not found:
+        rep.err("S14 README.md 未给出检查项编号区间 S1–S<n>")
+    for n in found:
+        if int(n) != len(CHECK_IDS):
+            rep.err(f"S14 README.md 写 S1–S{n}，脚本实际 S1–S{len(CHECK_IDS)}")
+    for cid in CHECK_IDS:
+        if f"{cid} " not in __doc__:
+            rep.err(f"S14 脚本 docstring 漏列检查项 {cid}")
+    # README 写的变异条数必须等于 run-negative.py 的实际条数：改 README 说「23 组」
+    # 而脚本已有 55 组时，读者会以为负控只覆盖了三分之一（审计实测：此处长期失真）。
+    mut = ROOT / "scripts/run-negative.py"
+    if mut.is_file() and found:
+        declared = re.search(r"负控回归：(\d+) 组变异", text)
+        # 变异条数按「独占一行的期望编号」数：run-negative.py 的 MUTATIONS 里每个
+        # 元组的第一元素单独占一行（`"S13",`），这条格式约定让计数不依赖解析 Python，
+        # 也避免把说明文字里的 S 编号算进来。
+        actual = len(
+            re.findall(
+                r"^\s*\"(?:S(?:1[0-9]|[1-9]))\",\s*$",
+                mut.read_text(encoding="utf-8"),
+                re.M,
+            )
+        )
+        if not declared:
+            rep.err("S14 README.md 未写「负控回归：<N> 组变异」")
+        elif int(declared.group(1)) != actual:
+            rep.err(f"S14 README.md 写 {declared.group(1)} 组变异，run-negative.py 实际 {actual} 组")
+    if not rep.errors:
+        rep.ok(f"S14 README 与脚本检查项编号一致（S1–S{len(CHECK_IDS)}）")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="PBV 套件结构机检")
+    ap.add_argument("--strict", action="store_true", help="警告也算失败")
+    args = ap.parse_args()
+
+    rep = Report()
+
+    def section(title: str, fn) -> None:
+        print(title)
+        before = len(rep.errors)
+        fn(rep)
+        rep.flush(before)
+
+    section("S4/S1 结构:", check_structure)
+    print("S1–S3/S6–S8/S16/S17 技能:")
+    before = len(rep.errors)
+    for skill in SKILLS:
+        check_skill(skill, rep)
+    rep.flush(before)
+    section("S5 命名:", check_filenames)
+    section("S3 口径锚点:", check_canon)
+    section("S6 根级文档:", check_docs)
+    section("S9 契约:", check_conventions)
+    section("S10/S11/S12 角色层级:", check_roles)
+    section("S13 权属:", check_power)
+    section("S14 文档编号:", check_doc_ids)
+    section("S15 保留字:", check_reserved)
+    section("S18 只存 spec:", check_spec_only)
+    section("S19 技能调用字段:", check_agent_field)
+
+    print()
+    for w in rep.warns:
+        print(f"WARN  {w}")
+    for e in rep.errors:
+        print(f"FAIL  {e}")
+
+    n_err, n_warn = len(rep.errors), len(rep.warns)
+    if n_err or (args.strict and n_warn):
+        print(f"\n结论：FAIL（{n_err} 错，{n_warn} 警）")
+        return 1
+    print(f"\n结论：PASS（{n_warn} 警）")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

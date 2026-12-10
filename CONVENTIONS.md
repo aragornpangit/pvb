@@ -1,0 +1,147 @@
+# PBV 共享契约（单一来源）
+
+本文件是 PBV 四部门**唯一**的命名、通信与写权来源。九个 `SKILL.md` 只引用、不复制；改约定只改这里。
+
+## 组织
+
+四部门，四位经理各领一个部门，部门下辖执行子代理。
+
+| 部门 | 经理（常驻 pane） | 子代理（无 pane） | 职责 |
+|---|---|---|---|
+| planDpt 规划设计 | `pbv-planM` | `pbv-planE` | 与用户 grill 澄清 → 委托调研 → 固化 spec{seq} → 拆工单派 buildDpt → **推送票分支与合流 push main** → 裁决收口 |
+| buildDpt 构建实现 | `pbv-buildM` | `pbv-buildE` | 按 spec 拆票、派 buildE 并行实施、核对 diff、由 buildE 落 **git commit**；不 push、不 merge |
+| verifyDpt 验收发布 | `pbv-verifyM` | `pbv-verifyE` / `pbv-deployE` | 按 spec{seq}.acc{MM} 逐条判 PASS/FAIL/INCONCLUSIVE；**跑 testcase / CI / CD 归本部门**，PR 由 deployE 提交 |
+| analysisDpt 调研分析 | `pbv-analysisM` | `pbv-analysisE` | 按渠道并行调研、汇总 research report；只读审计：假修、遗漏、伪需求、处方安全洞 |
+
+四权分立（每个部门独占一权，任角色不得跨部门兼权）：**实现与 commit 权**（buildDpt：buildE 改代码并落 commit、buildM 核对）≠ **验证权**（verifyDpt：verifyE 判 PASS/FAIL、deployE 跑 CI/CD 并提 PR）≠ **推送与合流权**（planDpt：planM 推票分支、merge 并推 main）≠ **调研与审计权**（analysisDpt：analysisE 只读出证）。
+
+写操作归属：**git commit** 归 `pbv-buildE`（buildDpt 子代理），`pbv-buildM` 核对 diff 后放行；**push（票分支与 main）与 merge 合流**只归 `pbv-planM`；**PR 提交、CI/CD 执行**只归 `pbv-deployE`（verifyDpt 子代理）。buildDpt 不 push、不 merge；planDpt 不跑流水线。发布、回滚、删共享分支不属任何角色，只出清单交用户裁定。
+
+权属矩阵是机器可校验的：每个 `SKILL.md` 的 frontmatter 用 `pane` / `push` / `merge` / `commit` / `pr` 五键声明，取值与 `scripts/check-suite.py` 的 `RIGHTS` 表逐角色比对；正文表述与声明不一致即 FAIL。**声明与实现由同一处期望值校验，不靠字符串黑名单。**
+
+时序：**先推票分支**，再由 verifyDpt 取托管 CI 证据。托管 CI 与 PR 都按已推送的分支触发，票分支留在本地时远端无 ref 可跑 —— planM 派 verifyDpt 之前，`git push` 票分支这一步必须先做完；verifyM 只在本地跑 testcase 时，CI 读数记为待补项，不得据本地门判 PASS。
+
+## 产物链（spec 驱动，单向）
+
+```
+用户 grill ─planM─→ 需求澄清（grill-with-docs / grilling）
+          ─planE─→ spec 草稿（to-spec，只回报不落盘）
+          ─planM─→ 委托 analysisDpt 调研（pane 消息，不自己查）
+       ─analysisM─→ 多 analysisE 并行渠道 → research report
+          ─planM─→ 综合 grill 结果与调研报告，to-spec 固化 spec{seq}（含 acc），落 docs/plan/spec/
+          ─buildM─→ to-tickets 拆工单 → 派 buildE 并行实施（implement + tdd + code-review）→ commit
+          ─planM─→ 先推票分支 → 派 verifyDpt → PASS 后 merge 并 push main
+       ─verifyM─→ verifyE 逐条 acc + coding standard；deployE 跑 CI/CD 并提 PR → 验证报告
+```
+
+产品规格只保存为 spec 文档，**不写 PRD**。spec 的验收标准编码为 `{seq}.acc{M}-v{N}`，写在 spec 正文，不另立文件。
+
+无依赖的任务派满并行，且不少于 4 个 buildE。有依赖时按 ticket 的 blocking 边分批，每批内仍并行。
+
+## 目录（相对被服务项目根）
+
+```
+docs/plan/           planM 唯一写：spec、计划、状态、worktrees.tsv
+docs/plan/spec/      spec 本体（唯一写者 planM；其余角色只读）
+docs/build/          buildM 唯一写：工单、实施记录
+docs/verify/         verifyM 唯一写：验证报告、CI/CD 证据
+docs/analysis/       analysisM 唯一写：调研报告、审计报告
+docs/handoff/        跨会话交接：经理各自写自己的 `handoff-{role}-{YYYY-MM-DD}.md`；子代理不写
+docs/inbox/<role>/   经理间通信收件箱，role ∈ {planm, buildm, verifym, analysism}
+```
+
+子代理没有收件箱：经理直接派生它、它直接回报。
+
+## 文件名（唯一格式，不得自创第二种）
+
+- 通信：`{NN}-{sender}2{receiver}-{YYMMDD}T{HHMM}.md`（落 `docs/inbox/<receiver>/`）
+- 状态：`status-{YYYY-MM-DD}.md`（只 planM 写，落 `docs/plan/`）
+- 交接：`handoff-{role}-{YYYY-MM-DD}.md`（落 `docs/handoff/`）
+- SPEC：`spec{seq}-{slug}-{YYMMDD}T{HHMM}-v{N}.md`（落 `docs/plan/spec/`）
+- 验收标准编码：`{seq}.acc{M}-v{N}`（spec 正文内的标题或表格行，不是文件名）
+- 调研报告：`{seq}.analysisreport{N}-{slug}-{YYMMDD}T{HHMM}-v{N}.md`（落 `docs/analysis/`）
+- 工单：`{seq}.ticket{M}-{slug}-{YYMMDD}T{HHMM}-v{N}.md`（落 `docs/build/`）
+- 验证报告：`{seq}.vrf-{slug}-{YYMMDD}T{HHMM}-v{N}.md`（落 `docs/verify/`）
+- 实施记录：`{seq}.bld{M}-{slug}-{YYMMDD}T{HHMM}.md`（落 `docs/build/`）
+
+规则：
+
+- 点号后只允许 `acc` / `analysisreport` / `ticket` / `vrf` / `bld`。这份清单在脚本里是 `scripts/check-suite.py` 的 `RESERVED_EXTS`；新增保留字须同时改本行与 `RESERVED_EXTS`，S15 会比对二者，不一致即 FAIL。
+- `{seq}` 是 spec 序号，从 `1` 起自增、跨天不重置、作废不回收；`{M}` 是 spec 内的验收标准序号，同 spec 内自增；`{N}` 是同一身份的第 N 版。三者不可混用。
+- 时间戳用真实时间，`YYMMDD` 从年份起算（2026-12-10 → `261210`）。写错年份即视为过期件，由 verifyM 判红。
+- 文件名一律 ASCII 小写，分隔只用 `-` 与 `.`。例外只有三类，其余任何大写都算非法名：
+  1. 固定名：`SKILL.md`、`README.md`、`CONVENTIONS.md`；
+  2. 时间戳分隔符 `T`：`{YYMMDD}T{HHMM}`（如 `261210T1500`）里的 `T` 两侧必须都是数字；
+  3. 空：版本分隔符是小写 `v`，大写 `V` 版本写法已废止，出现即 FAIL。
+  机检 `scripts/check-suite.py` 的 S5 按前例实现；新增例外须同时改本节与 S5。
+- 正文里的术语写法（`researchReport`、`analysisReport`）不是文件名，落盘一律用小写。
+
+## 通信协议（经理之间两步，缺一不可）
+
+1. **落盘**：写 `docs/inbox/<receiver>/{NN}-{sender}2{receiver}-{YYMMDD}T{HHMM}.md`，含结论、证据路径、需对方做的动作。
+2. **门铃**：用 **agent 间通道**通知收件人，不要把文字敲进对方终端输入框：
+
+```
+ORCA=$(printenv ORCA_CLI_COMMAND || echo orca)
+$ORCA orchestration send --to term_<handle> \
+  --subject "【pbv {sender}→{receiver}】已写入 {路径}" \
+  --body "请读取上述 inbox 文件" --type handoff --json
+```
+
+- `terminal send` 只用于 shell / REPL / 自己的 pane；向 agent 投递必须走 `orchestration send`。
+- handle 是 runtime-scoped：每次发送前现查，不缓存、不 dual-send 新旧 handle。查法见下。
+- 收件人必须在开工前读 inbox 原件，**不接受只凭门铃文字开工**。
+- 经理→子代理**不走 inbox**，直接派生 subagent 并把工单写进派生提示。
+- planM 委托 analysisM 调研时，收件人是 pane 名 `paneName=analysisM`（带项目前缀），不是技能名。
+
+## 寻址（现查，命中必须恰为 1 个）
+
+```
+$ORCA terminal list --json | python3 -c '
+import json,sys
+want=sys.argv[1]
+rows=json.load(sys.stdin)["result"]["terminals"]
+hit=[r for r in rows if r.get("paneTitle")==want or r.get("label")==want]
+assert len(hit)==1, f"命中 {len(hit)} 个 {want}，先人工消歧"
+print(hit[0]["handle"])
+' <项目名>-planM
+```
+
+- 实测（orca `terminal list --json`）外层是 `{"id","ok","result":{"terminals":[…]}}`，**必须先取 `["result"]["terminals"]`**；直接迭代顶层会拿到 dict 的字符串键而报 `AttributeError`。
+- pane 名在 `paneTitle` 字段（herdr 侧是 `label`），不是 `title`。
+- 查的是 **pane 名**（`<项目名>-planM`），不是技能名。
+- 命中 0 个 = 对端未启动；命中 >1 个 = 命名冲突。两种都不许猜着投递。
+- 只读**自己的直接下属**的 pane 与屏幕，不越级。
+
+## 外部技能
+
+本套件**引用而不 vendored**，一律按名调用；不可用时标 `[SKILL_UNAVAILABLE]` 并改直读其 `SKILL.md` 绝对路径。
+
+| 技能 | 用者 | 用途 |
+|---|---|---|
+| `grill-with-docs` / `grilling` | planM | 与用户盘问澄清意图，边谈边出文档 |
+| `to-spec` | planE / planM | planE 起草 spec、planM 固化 spec{seq} |
+| `to-tickets` | buildM | 把 spec 拆成带 blocking 边的工单 |
+| `implement-spec` | buildM | 按 spec + 工单编排实施 |
+| `implement` / `tdd` / `code-review` | buildE | 实施、先红后绿、两轴自审 |
+| `code-review` | verifyM | 交叉核对（Standards / Spec 两轴） |
+| `pr` | deployE | 提交合并请求 |
+| Brave Search 等 MCP | analysisM / analysisE | 渠道检索的补充来源 |
+
+引用这些技能时**一律删除其 frontmatter 里的 `disable-model-invocation` 字段**：该字段让技能只能被人工 `/` 调起，子代理派生时调不到，工作流会静默退化成「agent 自己瞎猜」。机检 S19 会对本仓出现该字段直接判 FAIL。
+
+## 验证语义（verifyM 与 planM 共用的判据口径）
+
+- 退出码即结论：`0` PASS、`1` FAIL、`4` INCONCLUSIVE。这是**被验项目判据**的口径，与套件自检脚本 `scripts/check-suite.py` 的 `0/1/2` 工具退出码无关，不要混用。
+- 一段都没真跑过 → INCONCLUSIVE，**不得判 PASS**。
+- 每条判据必须写成「命令 + 预期退出码 + 关键读数 + 负控（反向必须红）」。
+- 负控的唯一写者：**改门/改判据的人**（通常是 buildE）；verifyE 只负责验证负控确实会红。
+- 验收颗粒是 spec{seq} 的 `{seq}.acc{M}`，一条 acc 一份读数，不许把多条 acc 合并成一句「已通过」。
+- 需要人工观察的项目标 `MANUAL` 并给可复现步骤，不伪装成机检。
+
+## 禁止项（全角色）
+
+- 不记录任何 PAT / 凭据值。
+- 不写 PRD；不另立需求文档以外的平行规格。
+- 不改他人部门目录；不 stash 他人改动；不改他人 worktree。
+- 外部技能不可用时标 `[SKILL_UNAVAILABLE]` 并改用直读其 `SKILL.md` 绝对路径，不静默跳过。
