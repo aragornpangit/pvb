@@ -6,6 +6,10 @@
 改一处漏两处没人发现。渲染函数在 `harness_matrix.py`，生成脚本和机检 S22 共用它，
 所以「生成物 ≠ 渲染结果」只有一种可能：有人手改了生成物。
 
+漂移判定同样只有一份：`harness_matrix.agent_drift()`。本脚本 `--check` 与
+`check-suite.py` 的 S22 都调它，不各写一套「缺文件/漂移/多余」的比较 —— 两份判定
+独立演化，正是本套件在文档层反复抓的那种漂移。
+
 用法：
   python3 scripts/gen-harness-agents.py --write   # 写盘
   python3 scripts/gen-harness-agents.py --check    # 只比对，漂移即 rc=1
@@ -26,17 +30,6 @@ import harness_matrix as M  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def expected_files() -> dict[str, str]:
-    """{相对路径: 内容}。codex 无定义目录，故不产生文件（矩阵里 kind=prompt）。"""
-    out: dict[str, str] = {}
-    for h in M.HARNESS_ORDER:
-        if M.HARNESSES[h]["subagent"]["kind"] != "native":
-            continue
-        for role in M.AGENT_ROLE_ORDER:
-            out[M.agent_path(h, role)] = M.render_agent(h, role)
-    return out
-
-
 def on_disk() -> dict[str, Path]:
     out: dict[str, Path] = {}
     for h in M.HARNESS_ORDER:
@@ -50,24 +43,12 @@ def on_disk() -> dict[str, Path]:
 
 
 def check() -> list[str]:
-    want = expected_files()
-    have = on_disk()
-    problems: list[str] = []
-    for rel in sorted(want):
-        p = have.get(rel)
-        if p is None:
-            problems.append(f"缺文件 {rel}")
-            continue
-        got = p.read_text(encoding="utf-8")
-        if got != want[rel]:
-            problems.append(f"内容漂移 {rel}（与 harness_matrix.render_agent() 不一致）")
-    for rel in sorted(set(have) - set(want)):
-        problems.append(f"多余文件 {rel}（矩阵里没有对应角色/harness）")
-    return problems
+    """漂移清单。判定在 harness_matrix.agent_drift()，与 S22 共用同一实现。"""
+    return M.agent_drift()
 
 
 def write() -> list[str]:
-    want = expected_files()
+    want = M.expected_agent_files()
     have = on_disk()
     changed: list[str] = []
     for rel, text in sorted(want.items()):
@@ -107,7 +88,7 @@ def main() -> int:
             print(f"  {p}", file=sys.stderr)
         print("修法：python3 scripts/gen-harness-agents.py --write", file=sys.stderr)
         return 1
-    print(f"生成物一致（{len(expected_files())} 个文件）")
+    print(f"生成物一致（{len(M.expected_agent_files())} 个文件）")
     return 0
 
 

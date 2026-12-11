@@ -1,6 +1,6 @@
 # 变更记录
 
-本文件记录 PBV 套件的结构性与口径性变更。版本遵循 `<major>.<minor>.<patch>`：
+本文件记录 PVB 套件的结构性与口径性变更。版本遵循 `<major>.<minor>.<patch>`：
 
 - **major**：角色编制、权力划分、产物链形状变化（需要重装与重读契约）
 - **minor**：新增检查项、新增保留字、新增必用外部技能
@@ -9,6 +9,24 @@
 9 个 `SKILL.md` 各自带 `version:`，其期望值钉在 `scripts/check-suite.py` 的
 `SKILL_VERSIONS`；任何升版都必须同时改那张表，否则 S1 判 FAIL —— 版本漂移必须在
 diff 里显形。
+
+## 4.0.0 — 2026-12-11
+
+项目改名 PVB，组织从「四部门」改说成「两块」；角色编制、四权分立语义、
+S1–S22 编号、77 组负控与所有口径锚点的**含义**均不变，只换名字与组织表述。
+九份 `SKILL.md` 与 `SKILL_VERSIONS` 同步升 4.0.0（S1 会校验一致性）。
+
+- **技能名前缀全部更换**：九个技能目录、15 个 agent 定义生成物、
+  脚本字面量与负控 old/new 串、`CANON_RULINGS` 键、文档里的旧前缀一律改为 `pvb-*`。
+  旧前缀的同名软链**不会自动跟随**，装到本机需按 README「装到本机」节重装（`SKILLS=` 与 `AGENTS=`
+  变量、`~/.agents/skills` 软链、`~/.claude/agents` / `~/.pi/agent/agents` /
+  `~/.config/opencode/agents` 三处子代理定义）。未重装时按 `[SKILL_UNAVAILABLE]`
+  口径直读 `SKILL.md`。
+- **组织两块**：**P&V 块**（定义需求 / 规划 / 验收）= planDpt + verifyDpt +
+  analysisDpt（6 角色）；**Builder 块**（构建实施）= buildDpt（3 角色）。两块不是
+  新的权力层，四权分立仍是底线；契约组织表新增「所属块」列。
+- 本条之前的版本条目保留历史原貌（含当时的旧技能前缀与「四部门」说法），
+  它们是已发生的事实，不随改名回改。
 
 ## 3.1.1 — 2026-12-11
 
@@ -39,8 +57,8 @@ diff 里显形。
 
 - **死代码**：`check-suite.py` 的 `SELF_REF`（定义后从未引用）、`Report.warn()` 与 `--strict`（`warn()` 从未被调用，该开关是空功能）、`NON_SKILL_DIRS` 里不存在的 `tests`、`harness_matrix._common_body()` 未使用的 `harness` 形参，全部删除。
 - **单一来源**：外部技能绑定表从两份（`check-suite.REQUIRED_EXT_SKILLS` + `harness_matrix.EXT_SKILLS`）并成一份，S20 改读 `harness_matrix.EXT_SKILLS`；原注释称 S20 用它、实际没用，已一并纠正。
-- **文档矛盾**：README「verifyE 判 PASS」改 verifyM（与 `pbv-verifyE` 边界冲突）；契约 `acc{MM}` 改 `acc{M}`；`paneName=analysisM`（带项目前缀）改为 `<项目名>-analysisM`（原写法自相矛盾，锚点同步）；「例外只有三类」补齐 `CHANGELOG.md` 与生成物角色名两类实际例外；删掉无人使用的 `researchReport` / `analysisReport` 术语规则；README 把「四家只铺一处」与五家软链落点的冲突写清（`.codebuddy` / `.hermes` 未实测、不进矩阵）；S19 扫描范围表述改为「技能与根级文档」（`scripts/` 与 `harness/` 不在扫描范围）。
-- **过期事实**：`implement-spec` 只在 `~/.claude/skills` 有、`pr` 全盘未装，写进 README 的 `[SKILL_UNAVAILABLE]` 提示；三份 harness 文档的装法去掉硬编码 `/home/pxy/skills/pbv`，改 `git rev-parse --show-toplevel`。
+- **文档矛盾**：README「verifyE 判 PASS」改 verifyM（与 `pvb-verifyE` 边界冲突）；契约 `acc{MM}` 改 `acc{M}`；`paneName=analysisM`（带项目前缀）改为 `<项目名>-analysisM`（原写法自相矛盾，锚点同步）；「例外只有三类」补齐 `CHANGELOG.md` 与生成物角色名两类实际例外；删掉无人使用的 `researchReport` / `analysisReport` 术语规则；README 把「四家只铺一处」与五家软链落点的冲突写清（`.codebuddy` / `.hermes` 未实测、不进矩阵）；S19 扫描范围表述改为「技能与根级文档」（`scripts/` 与 `harness/` 不在扫描范围）。
+- **过期事实**：`implement-spec` 只在 `~/.claude/skills` 有、`pr` 全盘未装，写进 README 的 `[SKILL_UNAVAILABLE]` 提示；三份 harness 文档的装法去掉硬编码 `/home/pxy/skills/pvb`，改 `git rev-parse --show-toplevel`。
 
 ## 3.0.0 — 2026-12-10
 
@@ -53,7 +71,7 @@ diff 里显形。
   `verifyDpt`（verifyM / verifyE / deployE）、`analysisDpt`（analysisM / analysisE）。
 - 四权分立：实现与 commit 权（buildDpt）≠ 验证权（verifyDpt）≠ 推送与合流权
   （planDpt）≠ 调研与审计权（analysisDpt）。
-- 新增 `pbv-deployE`：PR 提交、testcase / CI / CD 执行归它，但**不 push、不 merge、
+- 新增 `pvb-deployE`：PR 提交、testcase / CI / CD 执行归它，但**不 push、不 merge、
   不发布**。此前「发布」既无归属也无禁令，实际是谁都能做。
 - 经理仍是常驻 pane，子代理无 pane。
 

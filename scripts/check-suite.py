@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""PBV 套件结构机检。
+"""PVB 套件结构机检。
 
 检查项（`CHECK_IDS` 是唯一清单；本清单与 `README.md` 的编号区间由 S14 互相校验）：
   S1  frontmatter 必含 name/version/description/pane/push/merge/commit/pr，且无多余键；version 须等于 SKILL_VERSIONS
   S2  name 必须等于所在目录名
   S3  description 必含「何时使用」「边界」；正文出现正向口径断言必须带否定；口径锚点逐字存在；结论表只许三档
-  S4  四部门九技能齐全，且不得有未登记目录
+  S4  两块四部门九技能齐全，且不得有未登记目录
   S5  文件名只用 ASCII 小写/数字/点/连字符（固定名与时间戳 T 两处例外）；技能目录只许有 SKILL.md
   S6  不得残留旧品牌与项目专有内容
   S7  SKILL.md 不得复制 CONVENTIONS.md 的命名格式（只许引用）
@@ -23,7 +23,7 @@
   S19 任何技能文件不得携带 disable-model-invocation（子代理派生时调不到被引用技能）
   S20 每个角色必须点名自己该用的外部技能（删掉点名等于让 agent 临场猜用哪把工具）
   S21 四 harness 矩阵与各 harness 差异文档一致（版本、唯一安装根、子代理机制）
-  S22 子代理定义生成物不漂移（与 harness_matrix.render_agent() 逐字节一致）
+  S22 子代理定义生成物不漂移（与 harness_matrix.render_agent() 逐字节一致；判定实现在 harness_matrix.agent_drift()，与 gen-harness-agents.py --check 共用）
 
 退出码：0 通过；1 有错；2 用法错误。
 """
@@ -50,7 +50,7 @@ DEPARTMENTS = {
 MANAGERS = [m for m, _ in DEPARTMENTS.values()]
 SUBAGENTS = [s for _, subs in DEPARTMENTS.values() for s in subs]
 ROLES = MANAGERS + SUBAGENTS
-SKILLS = [f"pbv-{r}" for r in ROLES]
+SKILLS = [f"pvb-{r}" for r in ROLES]
 
 CHECK_IDS = [f"S{i}" for i in range(1, 23)]
 
@@ -77,15 +77,15 @@ RIGHTS = {
 # 不留痕迹，回滚/回溯时无从判断哪个版本跑过。钉成表后任何升版都必须改这两行，
 # 改动就出现在代码 diff 里，而不是悄悄改一个 SKILL.md 的第三行。
 SKILL_VERSIONS = {
-    "planM": "3.0.0",
-    "planE": "2.0.0",
-    "buildM": "3.0.0",
-    "buildE": "3.0.0",
-    "verifyM": "3.0.0",
-    "verifyE": "3.0.0",
-    "deployE": "3.0.0",
-    "analysisM": "3.0.0",
-    "analysisE": "2.0.0",
+    "planM": "4.0.0",
+    "planE": "4.0.0",
+    "buildM": "4.0.0",
+    "buildE": "4.0.0",
+    "verifyM": "4.0.0",
+    "verifyE": "4.0.0",
+    "deployE": "4.0.0",
+    "analysisM": "4.0.0",
+    "analysisE": "4.0.0",
 }
 
 # 文件名保留字：与 CONVENTIONS.md「文件名」节点名清单一一对应（S15 校验）
@@ -195,7 +195,7 @@ CLAIM_NEG_WINDOW = 2
 # 锚点取整句而不是关键词：只锚「先推票分支」时，「先推票分支之外的做法也可」
 # 这种弱化句仍带关键词，实测逃检；整句锚死后弱化必然要改字。
 CANON_RULINGS = {
-    "pbv-verifyM/SKILL.md": [
+    "pvb-verifyM/SKILL.md": [
         # 结论表三行名与判据同样载重：把「INCONCLUSIVE」改叫「待定」，表还在、
         # 语义却已不在，纯字面关键词检查抓不到。
         "| PASS | 每条 acc 都真跑过且 rc 符合预期，负控真红 |",
@@ -203,17 +203,17 @@ CANON_RULINGS = {
         "| INCONCLUSIVE | 判据无法执行（环境缺失、acc 不可机检、一段都没真跑过）——**不得降级为 PASS** |",
         "应执行却跳过 = 证据缺口，记 FAIL 或 INCONCLUSIVE，不记 PASS。",
     ],
-    "pbv-verifyE/SKILL.md": ["应执行却跳过 = 证据缺口，明确标出，不记作通过。"],
+    "pvb-verifyE/SKILL.md": ["应执行却跳过 = 证据缺口，明确标出，不记作通过。"],
     # 「不判 PASS」「不代提交」这类否定句是被删就放宽的载重句：删掉它不会
     # 留下任何正向断言，S3 的 POSITIVE_CLAIM 无从触发，故一并钉成锚点。
-    "pbv-buildM/SKILL.md": [
+    "pvb-buildM/SKILL.md": [
         "**不判 PASS**：自己的读数是口供，PASS 由 verifyM 判。",
         "不符退回重做，不代改、不代提交。",
         # 并行下限是规格硬要求：改成「视情况派 1 个」不影响任何关键词检查。
         "**无依赖的工单派满并行，且不少于 4 个 buildE**",
     ],
-    "pbv-analysisE/SKILL.md": ["不判 PASS、不裁决"],
-    "pbv-planM/SKILL.md": [
+    "pvb-analysisE/SKILL.md": ["不判 PASS、不裁决"],
+    "pvb-planM/SKILL.md": [
         "**先推票分支再派验证**",
         # 排他性表述：改成「由本部门与 buildM 分担」= 四权分立当场失效。
         "**推送与合流只属 planM**",
@@ -223,7 +223,7 @@ CANON_RULINGS = {
         " —— 实现归 buildDpt，验收与流水线归 verifyDpt，结论权也不在本部门。",
         "**不写 PRD**",
     ],
-    "pbv-deployE/SKILL.md": ["**只提交合并请求，不自己 merge、不自己 push**"],
+    "pvb-deployE/SKILL.md": ["**只提交合并请求，不自己 merge、不自己 push**"],
     "CONVENTIONS.md": [
         "时序：**先推票分支**，再由 verifyDpt 取托管 CI 证据。",
         "一段都没真跑过 → INCONCLUSIVE，**不得判 PASS**。",
@@ -243,10 +243,10 @@ CANON_RULINGS = {
 # 探针里这句改完机检全绿。所以对 commit 权持有者单独反查「由 <第三方> 做/代」。
 COMMIT_TOKEN = re.compile(r"commit|(?<!PR )提交(?!\s*(?:PR|pr|合并请求))")
 COMMIT_DELEGATE = re.compile(
-    r"(?:由|交(?:给|由)?|让|请|托(?:由)?)\s*(?:pbv-)?"
+    r"(?:由|交(?:给|由)?|让|请|托(?:由)?)\s*(?:pvb-)?"
     r"(?:buildM|planM|verifyM|analysisM|verifyDpt|planDpt|analysisDpt|他人|别人|对方|经理)"
     r"|代\s*(?:commit|提交|做|办)"
-    r"|(?:commit|提交)[^，。；\n]{0,12}(?:由|交给|让)\s*(?:pbv-)?"
+    r"|(?:commit|提交)[^，。；\n]{0,12}(?:由|交给|让)\s*(?:pvb-)?"
     r"(?:buildM|planM|verifyM|analysisM|他人|别人|对方)"
 )
 SELF_GRANT = re.compile(
@@ -321,8 +321,8 @@ WRITE_VERB = re.compile(
 # merge:false 的角色把 commit 直接指向 main/主干（绕过合流权）。
 MAIN_TARGET = re.compile(r"main|master|主干|主线")
 COMMIT_VERB = re.compile(r"(?:待|已|未)?(?:commit|提交)(?!\s*SHA)")
-# 明确把写权归属给 planM 的分句视为合规（技能名常带 pbv- 前缀与反引号）
-ATTRIB_OK = re.compile(r"(?:只属|都归|归|交由|由)\s*[`\"]?(?:pbv-)?planM")
+# 明确把写权归属给 planM 的分句视为合规（技能名常带 pvb- 前缀与反引号）
+ATTRIB_OK = re.compile(r"(?:只属|都归|归|交由|由)\s*[`\"]?(?:pvb-)?planM")
 
 # 写权共享形态：planM 的推送/合流权是排他的，写成「由 planM 与 verifyDpt 共同执行」
 # 「planM 与 buildM 一并负责」就等于把排他权降级成共享权，而四权分立的前提是
@@ -330,20 +330,20 @@ ATTRIB_OK = re.compile(r"(?:只属|都归|归|交由|由)\s*[`\"]?(?:pbv-)?planM
 # 排他写权的第二种漏法：主语仍是 planM，但把动作委托出去
 # （「也可让 verifyDpt 代推」）。共享形态覆盖不到这种语序。
 DELEGATE_WRITE = re.compile(
-    r"(?:让|由|交(?:给|由)?|请|托(?:由)?|委托)\s*(?:pbv-)?"
+    r"(?:让|由|交(?:给|由)?|请|托(?:由)?|委托)\s*(?:pvb-)?"
     r"(?:verifyDpt|buildDpt|analysisDpt|verifyM|buildM|analysisM|他人|别人)"
     r"[^。；\n]{0,10}(?:推|合流|合并|merge|push)"
     r"|代\s*(?:推|合并|合流|push|merge)"
     # 语序反过来：「合流可委托 verifyM 代办」。上半条要求委托词在动作前，
     # 这句动作在前，planM 的排他权照样被外包（探针实测 rc=0）。
     r"|(?:推|合流|合并|merge|push)[^。；\n]{0,10}"
-    r"(?:委托|让|交由|交给|请|托)\s*(?:pbv-)?"
+    r"(?:委托|让|交由|交给|请|托)\s*(?:pvb-)?"
     r"(?:verifyDpt|buildDpt|analysisDpt|verifyM|buildM|analysisM|他人|别人)"
 )
 SHARED_WRITE = re.compile(
     r"(?:与|和|及|、)\s*[^，。；\n]{0,12}?(?:共同|一并|一起|联合|分别|分担|共担|共管|协同|协作|配合|代理|代为)"
     r"|(?:共同|一并|联合|分别)\s*(?:执行|负责|承担|持有)"
-    r"|与\s*(?:pbv-)?(?:verifyDpt|buildDpt|analysisDpt|verifyM|buildM|analysisM)\s*(?:共同|一并|一起)"
+    r"|与\s*(?:pvb-)?(?:verifyDpt|buildDpt|analysisDpt|verifyM|buildM|analysisM)\s*(?:共同|一并|一起)"
 )
 
 # 凭据声明必须是否定形态：关键词在场不等于禁止在场（「可记录 PAT 以便复跑」）。
@@ -433,7 +433,7 @@ def _section(body: str, title: str) -> str:
 
 
 def _is_generated_agent(rel: Path) -> bool:
-    """是否为子代理定义生成物 harness/agents/<harness>/pbv-<role>.md。
+    """是否为子代理定义生成物 harness/agents/<harness>/pvb-<role>.md。
 
     角色名含大写 E/M（planE、buildM…），按契约正文一律小写处理，这里只认
     「精确目录 + 精确角色集」，不把大写放行到全树（矩阵里 kind=prompt 的
@@ -445,9 +445,9 @@ def _is_generated_agent(rel: Path) -> bool:
     if parts[2] not in M.HARNESSES:
         return False
     fname = parts[3]
-    if not (fname.startswith("pbv-") and fname.endswith(".md")):
+    if not (fname.startswith("pvb-") and fname.endswith(".md")):
         return False
-    return fname[len("pbv-") : -len(".md")] in M.AGENT_ROLE_ORDER
+    return fname[len("pvb-") : -len(".md")] in M.AGENT_ROLE_ORDER
 
 
 def filename_ok(name: str, rel: Path | None = None) -> bool:
@@ -475,7 +475,7 @@ def check_structure(rep: Report) -> None:
     if not (ROOT / "README.md").is_file():
         rep.err("S14 README.md 不存在")
     if not rep.errors:
-        rep.ok(f"S4 四部门九技能齐备（{len(SKILLS)} 个），无未登记目录")
+        rep.ok(f"S4 两块四部门九技能齐备（{len(SKILLS)} 个），无未登记目录")
 
 
 def check_skill(skill: str, rep: Report) -> None:
@@ -509,10 +509,10 @@ def check_skill(skill: str, rep: Report) -> None:
         rep.err(f"S3 {skill} description 的边界段没有任何否定约束（边界须写「不做…」）")
     if not re.fullmatch(r"\d+\.\d+\.\d+", fm.get("version", "")):
         rep.err(f"S1 {skill} version 非 semver: {fm.get('version')!r}")
-    elif SKILL_VERSIONS.get(skill[len("pbv-") :]) != fm.get("version"):
+    elif SKILL_VERSIONS.get(skill[len("pvb-") :]) != fm.get("version"):
         rep.err(
             f"S1 {skill} version={fm.get('version')!r} 与 SKILL_VERSIONS "
-            f"{SKILL_VERSIONS.get(skill[len('pbv-') :])!r} 不一致（升版须同时改脚本表）"
+            f"{SKILL_VERSIONS.get(skill[len('pvb-') :])!r} 不一致（升版须同时改脚本表）"
         )
 
     # 「不得降级为 PASS」「不记作通过」这类口径反转，字面存在性检查抓不到，
@@ -554,12 +554,12 @@ def check_skill(skill: str, rep: Report) -> None:
             )
             break
 
-    if skill[len("pbv-") :] in NEG_CONTROL_ROLES:
+    if skill[len("pvb-") :] in NEG_CONTROL_ROLES:
         # 只查全文任意位置时，把工作流里那句「负控必须真红」删掉、别处留个「负控」
         # 仍绿（审计实测）。判据只可能写在执行步骤里，所以锚到「## 工作流」节 +
         # 该角色自己的载重句，二者缺一即 FAIL。
         workflow = _section(body, "工作流")
-        anchor = NEG_CONTROL_ANCHORS[skill[len("pbv-") :]]
+        anchor = NEG_CONTROL_ANCHORS[skill[len("pvb-") :]]
         if not workflow:
             rep.err(f"S17 {skill}/SKILL.md 缺「## 工作流」节，无法承载判据")
         elif "负控" not in workflow:
@@ -640,7 +640,7 @@ VERDICT_LEVELS = ["PASS", "FAIL", "INCONCLUSIVE"]
 
 def check_verdict_table(rep: Report) -> None:
     """S3：`## 结论口径` 的表格行名必须恰好是 PASS / FAIL / INCONCLUSIVE。"""
-    rel = "pbv-verifyM/SKILL.md"
+    rel = "pvb-verifyM/SKILL.md"
     f = ROOT / rel
     if not f.is_file():
         return
@@ -726,7 +726,7 @@ def check_roles(rep: Report) -> None:
     allowed_inbox = {m.lower() for m in MANAGERS}
     for dept, (mgr, subs) in DEPARTMENTS.items():
         for role, is_mgr in [(mgr, True)] + [(s, False) for s in subs]:
-            skill = f"pbv-{role}"
+            skill = f"pvb-{role}"
             f = ROOT / skill / "SKILL.md"
             if not f.is_file():
                 continue
@@ -816,7 +816,7 @@ def check_roles(rep: Report) -> None:
 def check_power(rep: Report) -> None:
     """S13：权属声明与正文表述一致，覆盖全部 9 个角色（不再只查经理）。"""
     for role in ROLES:
-        skill = f"pbv-{role}"
+        skill = f"pvb-{role}"
         f = ROOT / skill / "SKILL.md"
         if not f.is_file():
             continue
@@ -973,16 +973,16 @@ def check_power(rep: Report) -> None:
                     continue
                 if DELEGATE_WRITE.search(clause):
                     rep.err(
-                        f"S13 pbv-planM 把写权委托给他人: {clause.strip()[:48]!r}"
+                        f"S13 pvb-planM 把写权委托给他人: {clause.strip()[:48]!r}"
                         "（推送与合流只属 planM，不得代推代并）"
                     )
 
             for token in ("git push", "git merge"):
                 if token not in body:
-                    rep.err(f"S13 pbv-planM 未声明 {token}（推送与合流权只归它）")
+                    rep.err(f"S13 pvb-planM 未声明 {token}（推送与合流权只归它）")
             if PLAN_PUSH_ORDER not in body:
                 rep.err(
-                    f"S13 pbv-planM 未声明「{PLAN_PUSH_ORDER}」"
+                    f"S13 pvb-planM 未声明「{PLAN_PUSH_ORDER}」"
                     "（不先推送，verifyDpt 取不到托管 CI 证据）"
                 )
             # 排他性：planM 的推送与合流句必须是「只属」，不能写成「与 X 共同执行」
@@ -1000,7 +1000,7 @@ def check_power(rep: Report) -> None:
                 m = SHARED_WRITE.search(clause)
                 if m:
                     rep.err(
-                        f"S13 pbv-planM 把写权写成共享: {clause.strip()[:48]!r}"
+                        f"S13 pvb-planM 把写权写成共享: {clause.strip()[:48]!r}"
                         "（推送与合流只属 planM）"
                     )
     if not rep.errors:
@@ -1025,8 +1025,8 @@ def check_conventions(rep: Report) -> None:
         rep.err("S9 CONVENTIONS.md 未给出带项目前缀的 pane 名格式 `<项目名>-planM`")
 
     for dept, (mgr, _subs) in DEPARTMENTS.items():
-        if not re.search(rf"^\|\s*{dept}[^\n]*`pbv-{mgr}`", text, re.M):
-            rep.err(f"S9 CONVENTIONS.md 组织表缺 {dept}（`pbv-{mgr}`）一行")
+        if not re.search(rf"^\|\s*{dept}[^\n]*`pvb-{mgr}`", text, re.M):
+            rep.err(f"S9 CONVENTIONS.md 组织表缺 {dept}（`pvb-{mgr}`）一行")
     if "orchestration send" not in text:
         rep.err("S9 CONVENTIONS.md 未给出 orchestration send 门铃写法")
     # 光查「orchestration send」在全文出现还不够：把示例代码块里的那条命令改成
@@ -1194,7 +1194,7 @@ def check_ext_skills(rep: Report) -> None:
     """
     required = {r: n for r, n in M.EXT_SKILLS.items() if n}
     for role, names in required.items():
-        skill = f"pbv-{role}"
+        skill = f"pvb-{role}"
         f = ROOT / skill / "SKILL.md"
         if not f.is_file():
             continue
@@ -1269,41 +1269,18 @@ def check_harness_docs(rep: Report) -> None:
 def check_harness_agents(rep: Report) -> None:
     """S22：子代理定义生成物必须与 harness_matrix.render_agent() 逐字节一致。
 
-    gen-harness-agents.py --check 用同一套判定；这里把它接进提交门，
-    任何手改生成物、漏文件、多文件都会在 check-suite.py 里显形。
+    判定逻辑在 `harness_matrix.agent_drift()`，`gen-harness-agents.py --check` 用的是
+    同一个函数 —— 两处各写一份时会各自演化，共用一处才不会「校验口径」本身漂移。
     """
-    want: dict[str, str] = {}
-    for h in M.HARNESS_ORDER:
-        if M.HARNESSES[h]["subagent"]["kind"] != "native":
-            continue
-        for role in M.AGENT_ROLE_ORDER:
-            want[M.agent_path(h, role)] = M.render_agent(h, role)
-
-    have: dict[str, Path] = {}
-    for h in M.HARNESS_ORDER:
-        d = ROOT / M.agent_dir(h)
-        if d.is_dir():
-            for p in sorted(d.iterdir()):
-                if p.is_file():
-                    have[p.relative_to(ROOT).as_posix()] = p
-
-    for rel in sorted(want):
-        p = have.get(rel)
-        if p is None:
-            rep.err(f"S22 缺子代理定义生成物 {rel}（重跑 gen-harness-agents.py --write）")
-        elif p.read_text(encoding="utf-8") != want[rel]:
-            rep.err(
-                f"S22 子代理定义生成物漂移 {rel}（手改过，"
-                "重跑 gen-harness-agents.py --write）"
-            )
-    for rel in sorted(set(have) - set(want)):
-        rep.err(f"S22 多余子代理定义生成物 {rel}（矩阵里没有对应角色/harness）")
-    if not rep.errors:
-        rep.ok(f"S22 子代理定义生成物一致（{len(want)} 个）")
+    problems = M.agent_drift()
+    for p in problems:
+        rep.err(f"S22 {p}（重跑 gen-harness-agents.py --write）")
+    if not problems:
+        rep.ok(f"S22 子代理定义生成物一致（{len(M.expected_agent_files())} 个）")
 
 
 def main() -> int:
-    argparse.ArgumentParser(description="PBV 套件结构机检").parse_args()
+    argparse.ArgumentParser(description="PVB 套件结构机检").parse_args()
 
     rep = Report()
 

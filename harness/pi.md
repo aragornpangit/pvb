@@ -6,7 +6,7 @@
 
 - 发现根：`~/.agents/skills`（用户级）、`~/.pi/agent/skills`（用户级）、`.agents/skills`（项目级，需项目信任）、`.pi/skills`。本套件只铺 **`~/.agents/skills`**：pi 会同时扫 `~/.agents/skills` 与 `~/.pi/agent/skills`，同名技能两处各放一份就是重复登记（取首个并告警）。
 - 调用：模型自动读 `SKILL.md`；人工显式调用 **`/skill:<name>`**（可追加参数当作用户请求）。`--disable-slash-commands` 与 `--no-skills` / `-ns` 可整段关掉技能面。
-- 核对通道：`pi -p "reply OK" --mode json`，system 段里形如 `<skill><name>pbv-planM</name><location>…/SKILL.md</location></skill>` 即已进注入清单。
+- 核对通道：`pi -p "reply OK" --mode json`，system 段里形如 `<skill><name>pvb-planM</name><location>…/SKILL.md</location></skill>` 即已进注入清单。
 
 ## 子代理
 
@@ -17,7 +17,7 @@
 cd "$(git rev-parse --show-toplevel)"   # 套件根，挪位置不用改脚本
 mkdir -p ~/.pi/agent/agents
 for s in planE buildE verifyE deployE analysisE; do
-  ln -sfn "$PWD/harness/agents/pi/pbv-$s.md" ~/.pi/agent/agents/pbv-$s.md
+  ln -sfn "$PWD/harness/agents/pi/pvb-$s.md" ~/.pi/agent/agents/pvb-$s.md
 done
 ```
 

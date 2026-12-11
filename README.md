@@ -1,17 +1,19 @@
-# PBV —— 四部门 AI 开发技能套件
+# PVB —— P&V 与 Builder 两块协作套件
 
-四个经理常驻 pane，五个子代理无 pane。每项权力归一个部门，谁都不能自己判自己。
+四个经理常驻 pane，五个子代理无 pane。组织分两块：**P&V**（定义需求 / 规划 / 验收）与 **Builder**（构建实施）；每项权力归一个部门，谁都不能自己判自己。
 
 ## 组织
 
-| 部门 | 经理（常驻 pane） | 子代理（无 pane） |
-|---|---|---|
-| planDpt 规划设计 | `pbv-planM` | `pbv-planE` |
-| buildDpt 构建实现 | `pbv-buildM` | `pbv-buildE` |
-| verifyDpt 验收发布 | `pbv-verifyM` | `pbv-verifyE` · `pbv-deployE` |
-| analysisDpt 调研分析 | `pbv-analysisM` | `pbv-analysisE` |
+两块四部门九个角色。**P&V 块** = planDpt + verifyDpt + analysisDpt（6 角色）；**Builder 块** = buildDpt（3 角色）。两块不是新的权力层，四权分立仍是底线。
 
-四权分立（一部门一权，不跨部门兼权）：实现与 commit 权（buildDpt）≠ 验证权（verifyDpt）≠ 推送与合流权（planDpt）≠ 调研与审计权（analysisDpt）。
+| 部门 | 经理（常驻 pane） | 子代理（无 pane） | 所属块 |
+|---|---|---|---|
+| planDpt 规划设计 | `pvb-planM` | `pvb-planE` | P&V |
+| buildDpt 构建实现 | `pvb-buildM` | `pvb-buildE` | Builder |
+| verifyDpt 验收发布 | `pvb-verifyM` | `pvb-verifyE` · `pvb-deployE` | P&V |
+| analysisDpt 调研分析 | `pvb-analysisM` | `pvb-analysisE` | P&V |
+
+四权分立（一部门一权，不跨部门兼权）：实现与 commit 权（Builder 块的 buildDpt）≠ 验证权（P&V 块的 verifyDpt）≠ 推送与合流权（P&V 块的 planDpt）≠ 调研与审计权（P&V 块的 analysisDpt）。
 具体落点：`git commit` 由 buildE 落、buildM 核对；票分支推送、main 的 merge 与 push 只归 planM；testcase / CI / CD 与 PR 提交归 verifyDpt（verifyM 判 PASS、deployE 跑流水线并提 PR）；发布与回滚不属任何角色，只出清单交用户裁定。
 
 这套划分不是只写在文档里：每个 `SKILL.md` 的 frontmatter 用 `pane` / `push` / `merge` / `commit` / `pr` 五键自报权限，机检拿脚本内的 `RIGHTS` 期望表逐角色比对，声明与正文表述不一致即 FAIL。
@@ -34,7 +36,7 @@
 
 - 经理是**常驻 pane** 角色，`paneLabel` / `paneName` / `paneTitle` 三处都写 `<项目名>-<经理名>`，例如 `myproj-planM`。
 - 子代理**不得持有 pane、收件箱或句柄**，走 harness 原生 subagent 派生，只向派发它的经理回报。
-- 技能名带套件前缀（`pbv-planM`），pane 名带项目前缀（`myproj-planM`），两者不同。
+- 技能名带套件前缀（`pvb-planM`），pane 名带项目前缀（`myproj-planM`），两者不同。
 
 ## 多 harness 子代理定义
 
@@ -42,10 +44,10 @@
 
 | harness | 技能发现 | 子代理机制 | 定义目录 |
 |---|---|---|---|
-| claudecode | `Skill` 工具 / `/pbv-<role>` | 原生命名子代理 | `~/.claude/agents/` |
+| claudecode | `Skill` 工具 / `/pvb-<role>` | 原生命名子代理 | `~/.claude/agents/` |
 | codex | prompt 注入清单，无 slash | prompt 内联（无定义目录） | — |
 | pi | prompt 注入 + `skills:` 白名单 | 原生（`pi-subagents`） | `~/.pi/agent/agents/` |
-| opencode | `skill({id})` / `@pbv-<role>` | 原生 subagent | `~/.config/opencode/agents/` |
+| opencode | `skill({id})` / `@pvb-<role>` | 原生 subagent | `~/.config/opencode/agents/` |
 
 矩阵内的四家（claudecode / codex / pi / opencode）只铺 `~/.agents/skills` 一处技能。claude / pi / opencode 的子代理定义由 `harness_matrix.py` 的 `render_agent()` 单一来源生成，**手改生成物即失败**：S21 校验矩阵与差异文档一致，S22 校验生成物逐字节不漂移，负控各配两条。codex 无定义目录，角色正文内联进派生提示。重生成与校验：
 
@@ -59,7 +61,7 @@ python3 scripts/gen-harness-agents.py --check   # 只比对
 ## 装到本机（软链，不拷贝）
 
 ```bash
-SKILLS="pbv-planM pbv-planE pbv-buildM pbv-buildE pbv-verifyM pbv-verifyE pbv-deployE pbv-analysisM pbv-analysisE"
+SKILLS="pvb-planM pvb-planE pvb-buildM pvb-buildE pvb-verifyM pvb-verifyE pvb-deployE pvb-analysisM pvb-analysisE"
 
 # 从本仓所在目录推导源路径，套件挪位置不用改脚本
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
@@ -87,9 +89,9 @@ codex 的 `~/.codex/skills` 与 `~/.agents/skills` 同扫，注意不要在两�
 AGENTS="planE buildE verifyE deployE analysisE"
 mkdir -p ~/.claude/agents ~/.config/opencode/agents ~/.pi/agent/agents
 for s in $AGENTS; do
-  ln -sfn "$SRC/harness/agents/claudecode/pbv-$s.md" ~/.claude/agents/pbv-$s.md
-  ln -sfn "$SRC/harness/agents/opencode/pbv-$s.md" ~/.config/opencode/agents/pbv-$s.md
-  ln -sfn "$SRC/harness/agents/pi/pbv-$s.md" ~/.pi/agent/agents/pbv-$s.md
+  ln -sfn "$SRC/harness/agents/claudecode/pvb-$s.md" ~/.claude/agents/pvb-$s.md
+  ln -sfn "$SRC/harness/agents/opencode/pvb-$s.md" ~/.config/opencode/agents/pvb-$s.md
+  ln -sfn "$SRC/harness/agents/pi/pvb-$s.md" ~/.pi/agent/agents/pvb-$s.md
 done
 ```
 
@@ -133,15 +135,15 @@ python3 scripts/gen-harness-agents.py --check  # 子代理定义生成物不漂�
 ```
 CONVENTIONS.md              命名 / 通信 / 写权 / 验证语义 / pane 归属的唯一来源
 CHANGELOG.md                版本变更记录
-pbv-planM/SKILL.md          规划设计部门经理
-pbv-planE/SKILL.md          规划工程师（子代理）
-pbv-buildM/SKILL.md         构建实现部门经理
-pbv-buildE/SKILL.md         构建工程师（子代理）
-pbv-verifyM/SKILL.md        验收发布部门经理
-pbv-verifyE/SKILL.md        验证工程师（子代理）
-pbv-deployE/SKILL.md        部署工程师（子代理，跑 CI/CD、提 PR）
-pbv-analysisM/SKILL.md      调研分析部门经理
-pbv-analysisE/SKILL.md      调研与分析工程师（子代理）
+pvb-planM/SKILL.md          规划设计部门经理
+pvb-planE/SKILL.md          规划工程师（子代理）
+pvb-buildM/SKILL.md         构建实现部门经理
+pvb-buildE/SKILL.md         构建工程师（子代理）
+pvb-verifyM/SKILL.md        验收发布部门经理
+pvb-verifyE/SKILL.md        验证工程师（子代理）
+pvb-deployE/SKILL.md        部署工程师（子代理，跑 CI/CD、提 PR）
+pvb-analysisM/SKILL.md      调研分析部门经理
+pvb-analysisE/SKILL.md      调研与分析工程师（子代理）
 scripts/check-suite.py         结构机检（S1–S22）
 scripts/run-negative.py        负控回归（77 组，证明机检抓得住错误）
 scripts/harness_matrix.py      四 harness 矩阵（机器单一来源）
@@ -154,4 +156,4 @@ harness/agents/<name>/         claude/pi/opencode 子代理定义生成物
 ## 与 pab 的关系
 
 `/home/pxy/skills/pab` 是同一作者的 5 角色套件（planM / productEngineer / buildM / developer / reviewer），带工单落 GitLab issue、touches 冲突机检、progress 台账。
-PBV 是更窄的一套：**只做四部门分权与 spec 验证闭环，不绑定 issue 平台**。技能名带套件前缀（`pab-planM` / `pbv-planM`），装在一起不冲突；但 pane 名是 `<项目名>-<角色>`，同一项目里两套都用同一角色名（`planM`、`buildM`）时，`herdr pane list` 上无法区分谁是谁 —— 一个项目只用一套。
+PVB 是更窄的一套：**只做 P&V / Builder 两块分权与 spec 验证闭环，不绑定 issue 平台**。技能名带套件前缀（`pab-planM` / `pvb-planM`），装在一起不冲突；但 pane 名是 `<项目名>-<角色>`，同一项目里两套都用同一角色名（`planM`、`buildM`）时，`herdr pane list` 上无法区分谁是谁 —— 一个项目只用一套。

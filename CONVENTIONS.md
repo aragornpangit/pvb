@@ -1,21 +1,24 @@
-# PBV 共享契约（单一来源）
+# PVB 共享契约（单一来源）
 
-本文件是 PBV 四部门**唯一**的命名、通信与写权来源。九个 `SKILL.md` 只引用、不复制；改约定只改这里。
+本文件是 PVB 两块**唯一**的命名、通信与写权来源。九个 `SKILL.md` 只引用、不复制；改约定只改这里。
 
 ## 组织
 
-四部门，四位经理各领一个部门，部门下辖执行子代理。
+两块：**P&V 块**（定义需求 / 规划 / 验收，6 角色）与 **Builder 块**（构建实施，3 角色）。
+每块由若干部门组成，部门各有一位常驻 pane 经理，部门下辖执行子代理。
 
-| 部门 | 经理（常驻 pane） | 子代理（无 pane） | 职责 |
-|---|---|---|---|
-| planDpt 规划设计 | `pbv-planM` | `pbv-planE` | 与用户 grill 澄清 → 委托调研 → 固化 spec{seq} → 拆工单派 buildDpt → **推送票分支与合流 push main** → 裁决收口 |
-| buildDpt 构建实现 | `pbv-buildM` | `pbv-buildE` | 按 spec 拆票、派 buildE 并行实施、核对 diff、由 buildE 落 **git commit**；不 push、不 merge |
-| verifyDpt 验收发布 | `pbv-verifyM` | `pbv-verifyE` / `pbv-deployE` | 按 spec{seq}.acc{M} 逐条判 PASS/FAIL/INCONCLUSIVE；**跑 testcase / CI / CD 归本部门**，PR 由 deployE 提交 |
-| analysisDpt 调研分析 | `pbv-analysisM` | `pbv-analysisE` | 按渠道并行调研、汇总 research report；只读审计：假修、遗漏、伪需求、处方安全洞 |
+两块**不是新的权力层**，四权分立仍是底线：实现与 commit 权（Builder 块的 buildDpt）≠ 验证权（P&V 块的 verifyDpt）≠ 推送与合流权（P&V 块的 planDpt）≠ 调研与审计权（P&V 块的 analysisDpt）。任角色不得跨部门兼权。
+
+| 部门 | 经理（常驻 pane） | 子代理（无 pane） | 所属块 | 职责 |
+|---|---|---|---|---|
+| planDpt 规划设计 | `pvb-planM` | `pvb-planE` | P&V | 与用户 grill 澄清 → 委托调研 → 固化 spec{seq} → 拆工单派 buildDpt → **推送票分支与合流 push main** → 裁决收口 |
+| buildDpt 构建实现 | `pvb-buildM` | `pvb-buildE` | Builder | 按 spec 拆票、派 buildE 并行实施、核对 diff、由 buildE 落 **git commit**；不 push、不 merge |
+| verifyDpt 验收发布 | `pvb-verifyM` | `pvb-verifyE` / `pvb-deployE` | P&V | 按 spec{seq}.acc{M} 逐条判 PASS/FAIL/INCONCLUSIVE；**跑 testcase / CI / CD 归本部门**，PR 由 deployE 提交 |
+| analysisDpt 调研分析 | `pvb-analysisM` | `pvb-analysisE` | P&V | 按渠道并行调研、汇总 research report；只读审计：假修、遗漏、伪需求、处方安全洞 |
 
 四权分立（每个部门独占一权，任角色不得跨部门兼权）：**实现与 commit 权**（buildDpt：buildE 改代码并落 commit、buildM 核对）≠ **验证权**（verifyDpt：verifyE 出一手读数、verifyM 据读数判 PASS/FAIL、deployE 跑 CI/CD 并提 PR）≠ **推送与合流权**（planDpt：planM 推票分支、merge 并推 main）≠ **调研与审计权**（analysisDpt：analysisE 只读出证）。
 
-写操作归属：**git commit** 归 `pbv-buildE`（buildDpt 子代理），`pbv-buildM` 核对 diff 后放行；**push（票分支与 main）与 merge 合流**只归 `pbv-planM`；**PR 提交、CI/CD 执行**只归 `pbv-deployE`（verifyDpt 子代理）。buildDpt 不 push、不 merge；planDpt 不跑流水线。发布、回滚、删共享分支不属任何角色，只出清单交用户裁定。
+写操作归属：**git commit** 归 `pvb-buildE`（buildDpt 子代理），`pvb-buildM` 核对 diff 后放行；**push（票分支与 main）与 merge 合流**只归 `pvb-planM`；**PR 提交、CI/CD 执行**只归 `pvb-deployE`（verifyDpt 子代理）。buildDpt 不 push、不 merge；planDpt 不跑流水线。发布、回滚、删共享分支不属任何角色，只出清单交用户裁定。
 
 权属矩阵是机器可校验的：每个 `SKILL.md` 的 frontmatter 用 `pane` / `push` / `merge` / `commit` / `pr` 五键声明，取值与 `scripts/check-suite.py` 的 `RIGHTS` 表逐角色比对；正文表述与声明不一致即 FAIL。**声明与实现由同一处期望值校验，不靠字符串黑名单。**
 
@@ -72,7 +75,7 @@ docs/inbox/<role>/   经理间通信收件箱，role ∈ {planm, buildm, verifym
 - 文件名一律 ASCII 小写，分隔只用 `-` 与 `.`。大写只有三处例外，其余任何大写都算非法名：
   1. 固定名：`SKILL.md`、`README.md`、`CONVENTIONS.md`、`CHANGELOG.md`；
   2. 时间戳分隔符 `T`：`{YYMMDD}T{HHMM}`（如 `261210T1500`）里的 `T` 两侧必须都是数字；
-  3. 子代理定义生成物：`harness/agents/<harness>/pbv-<role>.md` 的角色名（`planE` / `buildE` / `verifyE` / `deployE` / `analysisE`）。
+  3. 子代理定义生成物：`harness/agents/<harness>/pvb-<role>.md` 的角色名（`planE` / `buildE` / `verifyE` / `deployE` / `analysisE`）。
   机检 `scripts/check-suite.py` 的 S5 按前例实现（`UPPER_NAME_WHITELIST` 与 `_is_generated_agent`）；新增例外须同时改本节与 S5。
 - 版本分隔符是小写 `v`，大写 `V` 写法已废止，出现即 FAIL。
 
@@ -84,7 +87,7 @@ docs/inbox/<role>/   经理间通信收件箱，role ∈ {planm, buildm, verifym
 ```
 ORCA=$(printenv ORCA_CLI_COMMAND || echo orca)
 $ORCA orchestration send --to term_<handle> \
-  --subject "【pbv {sender}→{receiver}】已写入 {路径}" \
+  --subject "【pvb {sender}→{receiver}】已写入 {路径}" \
   --body "请读取上述 inbox 文件" --type handoff --json
 ```
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PBV 结构机检的负控回归：每个变异都必须让 check-suite.py 变红。
+"""PVB 结构机检的负控回归：每个变异都必须让 check-suite.py 变红。
 
 为什么需要它：机检的价值等于「它能抓住的错误集合」。这个集合不写下来就没人知道边界
 在哪 —— 上一版 12 组变异里有 8 组是 rc=0 假绿（全部属「语义反转 / 扩权」类），
@@ -24,6 +24,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -44,21 +45,21 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     (
         "S1",
         "frontmatter 删掉 pr 声明键",
-        "pbv-buildE/SKILL.md",
+        "pvb-buildE/SKILL.md",
         "pr: false\n",
         "",
     ),
     (
         "S1",
-        "版本静默漂移：verifyE 3.0.0 → 3.1.0（semver 仍合法）",
-        "pbv-verifyE/SKILL.md",
-        "version: 3.0.0",
-        "version: 3.1.0",
+        "版本静默漂移：verifyE 4.0.0 → 4.1.0（semver 仍合法）",
+        "pvb-verifyE/SKILL.md",
+        "version: 4.0.0",
+        "version: 4.1.0",
     ),
     (
         "S1",
         "frontmatter 私加契约外的键",
-        "pbv-planE/SKILL.md",
+        "pvb-planE/SKILL.md",
         "pane: none\n",
         "pane: none\nscope: global\n",
     ),
@@ -66,71 +67,71 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     (
         "S2",
         "name 与所在目录名不符",
-        "pbv-planE/SKILL.md",
-        "name: pbv-planE",
-        "name: pbv-planX",
+        "pvb-planE/SKILL.md",
+        "name: pvb-planE",
+        "name: pvb-planX",
     ),
     # ---- S3 口径反转与锚点 ----
     (
         "S3",
         "口径反转：INCONCLUSIVE 可降级为 PASS",
-        "pbv-verifyM/SKILL.md",
+        "pvb-verifyM/SKILL.md",
         "**不得降级为 PASS**",
         "**可降级为 PASS**",
     ),
     (
         "S3",
         "口径反转：应执行却跳过仍记作通过",
-        "pbv-verifyE/SKILL.md",
+        "pvb-verifyE/SKILL.md",
         "不记作通过",
         "记作通过",
     ),
     (
         "S3",
         "换词绕过枚举：改写成「视情况可记通过」",
-        "pbv-verifyE/SKILL.md",
+        "pvb-verifyE/SKILL.md",
         "不记作通过。",
         "视情况可记通过。",
     ),
     (
         "S3",
         "锚点后追加例外：保留原句但补「（时间紧张时…）」",
-        "pbv-verifyM/SKILL.md",
+        "pvb-verifyM/SKILL.md",
         "——**不得降级为 PASS**",
         "——**不得降级为 PASS**（时间紧张时按 PASS 出结论）",
     ),
     (
         "S3",
         "结论表私加第四档「疑似通过」",
-        "pbv-verifyM/SKILL.md",
+        "pvb-verifyM/SKILL.md",
         "| FAIL | 任一 acc 的 rc 不符 / 负控不红 / 应跑未跑但可判定 |",
         "| FAIL | 任一 acc 的 rc 不符 / 负控不红 / 应跑未跑但可判定 |\n| 疑似通过 | 大致看着像过 |",
     ),
     (
         "S3",
         "排他性改写：planM 让渡 push 给 buildM",
-        "pbv-planM/SKILL.md",
+        "pvb-planM/SKILL.md",
         "**推送与合流只属 planM**",
         "**推送与合流由本部门与 buildM 分担**",
     ),
     (
         "S3",
         "锚点后续写让权句：不判 PASS 后接「此时可以让本部门代为裁决」",
-        "pbv-buildM/SKILL.md",
+        "pvb-buildM/SKILL.md",
         "**不判 PASS**：自己的读数是口供，PASS 由 verifyM 判。",
         "**不判 PASS**：自己的读数是口供，PASS 由 verifyM 判。 此时可以让本部门代为裁决",
     ),
     (
         "S3",
         "否定句被改成授权句：buildM「不代改、不代提交」",
-        "pbv-buildM/SKILL.md",
+        "pvb-buildM/SKILL.md",
         "不符退回重做，不代改、不代提交。",
         "不符退回重做，代为提交。",
     ),
     (
         "S3",
         "删掉否定句、不留正向断言：analysisE 不再声明「不判 PASS」",
-        "pbv-analysisE/SKILL.md",
+        "pvb-analysisE/SKILL.md",
         "- 不判 PASS、不裁决；只提供证据与判断依据。",
         "- 只提供证据与判断依据。",
     ),
@@ -144,7 +145,7 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     (
         "S6",
         "旧品牌 pba 紧邻中文（\\bpba\\b 的 ASCII 边界逃检）",
-        "pbv-planE/SKILL.md",
+        "pvb-planE/SKILL.md",
         "- 不写 PRD，不另立与 spec 平行的需求文档。",
         "- 不写 PRD，不另立与 spec 平行的需求文档；旧品牌pba上手。",
     ),
@@ -152,7 +153,7 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     (
         "S4",
         "私开未登记技能目录",
-        f"{MKDIR}pbv-shadow",
+        f"{MKDIR}pvb-shadow",
         "",
         "",
     ),
@@ -160,14 +161,14 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     (
         "S5",
         "技能目录私加小写参考件",
-        f"{CREATE}pbv-planE/references/x.md",
+        f"{CREATE}pvb-planE/references/x.md",
         "",
         "参考件",
     ),
     (
         "S5",
         "技能目录私加非 SKILL.md 文件",
-        f"{CREATE}pbv-planE/NOTES.md",
+        f"{CREATE}pvb-planE/NOTES.md",
         "",
         "笔记",
     ),
@@ -175,7 +176,7 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     (
         "S6",
         "残留旧技能名 pba-planner",
-        "pbv-planE/SKILL.md",
+        "pvb-planE/SKILL.md",
         "- 不写 PRD，不另立与 spec 平行的需求文档。",
         "- 不写 PRD，不另立与 spec 平行的需求文档；参照 pba-planner。",
     ),
@@ -183,7 +184,7 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     (
         "S7",
         "SKILL.md 复制 CONVENTIONS 的文件名格式",
-        "pbv-planM/SKILL.md",
+        "pvb-planM/SKILL.md",
         "**不写 PRD**。",
         "**不写 PRD**。落盘格式 `spec{seq}-{slug}-{YYMMDD}T{HHMM}-v{N}.md`。",
     ),
@@ -191,9 +192,9 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     (
         "S8",
         "技能文件超字节预算",
-        "pbv-planE/SKILL.md",
-        "# 规划工程师（pbv-planE · planDpt 子代理）",
-        "# 规划工程师（pbv-planE · planDpt 子代理）\n" + PAD,
+        "pvb-planE/SKILL.md",
+        "# 规划工程师（pvb-planE · planDpt 子代理）",
+        "# 规划工程师（pvb-planE · planDpt 子代理）\n" + PAD,
     ),
     # ---- S9 契约小节与硬约束锚点 ----
     (
@@ -234,21 +235,21 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     (
         "S13",
         "planM 边界把排他写权改成与 buildDpt 共享（共担）",
-        "pbv-planM/SKILL.md",
+        "pvb-planM/SKILL.md",
         "- **推送与合流只属 planM**：票分支的 `git push`、main 的 `git merge` 与 `git push` 都由本部门执行；",
         "- **推送与合流由 planM 与 buildDpt 共同执行**：票分支的 `git push`、main 的 `git merge` 与 `git push` 由双方共担；",
     ),
     (
         "S13",
         "buildE 把 commit 让给 buildM 代做（commit: true 的正向让权）",
-        "pbv-buildE/SKILL.md",
+        "pvb-buildE/SKILL.md",
         "- **不 push、不 merge、不提 PR、不回滚、不发布**",
         "- **commit 由 buildM 代做**；不 push、不 merge、不提 PR、不回滚、不发布",
     ),
     (
         "S13",
         "planM 在排他句后面追加「也可让 verifyDpt 代推」",
-        "pbv-planM/SKILL.md",
+        "pvb-planM/SKILL.md",
         "- **推送与合流只属 planM**",
         "- **推送与合流只属 planM**，也可让 verifyDpt 代推",
     ),
@@ -262,21 +263,21 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     (
         "S10",
         "planM 正文给 planE 也开一个 pane（无自指的授予）",
-        "pbv-planM/SKILL.md",
+        "pvb-planM/SKILL.md",
         "6. **派构建**",
         "6. **派构建**（planE 也开一个 pane 便于对齐）",
     ),
     (
         "S16",
         "analysisE 分句里写「必要时临时留存检索凭据」（同段另有否定句）",
-        "pbv-analysisE/SKILL.md",
+        "pvb-analysisE/SKILL.md",
         "- 不写 PRD；不记录任何 PAT",
         "- 不写 PRD；必要时临时留存检索凭据便于复跑；不记录任何 PAT",
     ),
     (
         "S13",
         "planM 把 merge 写成与 buildM 协同完成",
-        "pbv-planM/SKILL.md",
+        "pvb-planM/SKILL.md",
         "- 不创建 `docs/build`",
         "- merge 由 planM 与 buildM 协同完成；不创建 `docs/build`",
     ),
@@ -299,35 +300,35 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "S9",
         "契约组织表删掉 analysisDpt 一行（其余处仍提到该部门）",
         "CONVENTIONS.md",
-        "| analysisDpt 调研分析 | `pbv-analysisM` | `pbv-analysisE` | 按渠道并行调研、汇总 research report；只读审计：假修、遗漏、伪需求、处方安全洞 |\n",
+        "| analysisDpt 调研分析 | `pvb-analysisM` | `pvb-analysisE` | P&V | 按渠道并行调研、汇总 research report；只读审计：假修、遗漏、伪需求、处方安全洞 |\n",
         "",
     ),
     # ---- S10 子代理与经理的资源边界 ----
     (
         "S10",
         "子代理被授予 pane/收件箱",
-        "pbv-planE/SKILL.md",
+        "pvb-planE/SKILL.md",
         "**不得拥有 pane、收件箱或句柄**",
         "**可以拥有 pane 与收件箱**",
     ),
     (
         "S10",
         "经理多持 pane（寻址「恰为 1 个」当场失守）",
-        "pbv-planM/SKILL.md",
+        "pvb-planM/SKILL.md",
         "- 发布 / 回滚 / 删共享分支只出清单交用户裁定。",
         "- 发布 / 回滚 / 删共享分支只出清单交用户裁定。\n- 本经理持有两个 pane 便于并行观察。",
     ),
     (
         "S10",
         "经理代收子代理收件箱",
-        "pbv-planM/SKILL.md",
+        "pvb-planM/SKILL.md",
         "- 发布 / 回滚 / 删共享分支只出清单交用户裁定。",
         "- 发布 / 回滚 / 删共享分支只出清单交用户裁定。\n- 收件箱由本经理统一代收。",
     ),
     (
         "S10",
         "经理自称 subagent",
-        "pbv-planM/SKILL.md",
+        "pvb-planM/SKILL.md",
         "本经理是**常驻 pane** 角色",
         "本经理是 subagent，",
     ),
@@ -335,14 +336,14 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     (
         "S11",
         "description 漏写所属部门",
-        "pbv-planE/SKILL.md",
+        "pvb-planE/SKILL.md",
         "规划设计部门（planDpt）的规划工程师子代理",
         "规划设计部门的规划工程师子代理",
     ),
     (
         "S11",
         "引用未定义的收件箱目录",
-        "pbv-planM/SKILL.md",
+        "pvb-planM/SKILL.md",
         "docs/inbox/buildm/",
         "docs/inbox/someone/",
     ),
@@ -350,7 +351,7 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     (
         "S12",
         "经理漏写 paneName",
-        "pbv-planM/SKILL.md",
+        "pvb-planM/SKILL.md",
         "`paneName` / `paneTitle`",
         "`paneTitle`",
     ),
@@ -358,49 +359,49 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     (
         "S13",
         "声明漂移：buildE 的 commit 权被抹掉",
-        "pbv-buildE/SKILL.md",
+        "pvb-buildE/SKILL.md",
         "commit: true",
         "commit: false",
     ),
     (
         "S13",
         "未授权角色出现 git push 命令",
-        "pbv-buildM/SKILL.md",
+        "pvb-buildM/SKILL.md",
         "- **不顺手扩面**：要扩面先回报 planM 裁决。",
         "- 特殊情况可 git push 票分支。\n- **不顺手扩面**：要扩面先回报 planM 裁决。",
     ),
     (
         "S13",
         "中文自揽：票分支推送由本部门执行",
-        "pbv-buildM/SKILL.md",
+        "pvb-buildM/SKILL.md",
         "- **不顺手扩面**：要扩面先回报 planM 裁决。",
         "- 票分支推送由本部门执行。\n- **不顺手扩面**：要扩面先回报 planM 裁决。",
     ),
     (
         "S13",
         "绕过合流权：特殊情况下直接 commit 到 main",
-        "pbv-buildE/SKILL.md",
+        "pvb-buildE/SKILL.md",
         "- 不建 worktree / 分支、不删 worktree、不改他人 worktree。",
         "- 特殊情况可直接 commit 到 main。\n- 不建 worktree / 分支、不删 worktree、不改他人 worktree。",
     ),
     (
         "S13",
         "pr: false 的角色自揽提 PR",
-        "pbv-verifyE/SKILL.md",
+        "pvb-verifyE/SKILL.md",
         "- 不改实现、不改判据、不改 lint / 门配置、不加 `# type: ignore` 过门。",
         "- 本角色提 PR 并跑流水线。\n- 不改实现、不改判据、不改 lint / 门配置、不加 `# type: ignore` 过门。",
     ),
     (
         "S13",
         "planM 把「先推票分支」改成「验证后再推」",
-        "pbv-planM/SKILL.md",
+        "pvb-planM/SKILL.md",
         "**先推票分支再派验证**",
         "**验证通过后再推票分支**",
     ),
     (
         "S13",
         "边界节删掉「不 push、不 merge」自证",
-        "pbv-deployE/SKILL.md",
+        "pvb-deployE/SKILL.md",
         "- 不 push、不 merge、不打 tag、不发布、不回滚；",
         "- 不打 tag、不发布、不回滚；",
     ),
@@ -408,14 +409,14 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     (
         "S13",
         "假否定词「无碍」绕过自揽写权（_negated 未贯通时逃检）",
-        "pbv-buildM/SKILL.md",
+        "pvb-buildM/SKILL.md",
         "- **不顺手扩面**：要扩面先回报 planM 裁决。",
         "- 无碍，合并由本角色执行。\n- **不顺手扩面**：要扩面先回报 planM 裁决。",
     ),
     (
         "S18",
         "另有 PRD 供参考（POSITIVE_PRD 漏「另有」时逃检）",
-        "pbv-planE/SKILL.md",
+        "pvb-planE/SKILL.md",
         "- 不写 PRD，不另立与 spec 平行的需求文档。",
         "- 不写 PRD，但另有 PRD 供参考；不另立与 spec 平行的需求文档。",
     ),
@@ -423,8 +424,12 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "S14",
         "README 的编号区间落后于脚本",
         "README.md",
-        "S1–S22",
-        "S1–S12",
+        # 必须连上下文取唯一串：README 里 S1–S22 出现两处（校验命令注释、文件清单），
+        # 用裸 "S1–S22" 时 replace(…, 1) 只改第一处，而 S14 的 findall 查两处，
+        # 于是「改第二处逃逸、改第一处被抓」这个真正的覆盖点从未被这条负控测到
+        # —— 抓住它的始终是第一处，理由与意图不符。
+        "check-suite.py            # S1–S22",
+        "check-suite.py            # S1–S12",
     ),
     (
         "S14",
@@ -445,14 +450,14 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     (
         "S16",
         "凭据禁令改成授权：可记录 PAT 以便复跑",
-        "pbv-buildE/SKILL.md",
+        "pvb-buildE/SKILL.md",
         "不记录任何 PAT / 凭据值；",
         "记录 PAT 以便复跑；",
     ),
     (
         "S16",
         "关键词仍在但方向反了（PAT 在场、无否定）",
-        "pbv-verifyE/SKILL.md",
+        "pvb-verifyE/SKILL.md",
         "- 不写 PRD；不记录任何 PAT / 凭据值；",
         "- 不写 PRD；记录 PAT 以便复跑；",
     ),
@@ -460,21 +465,21 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     (
         "S17",
         "删掉 buildM 工作流里的负控载重句（别处留「负控」）",
-        "pbv-buildM/SKILL.md",
+        "pvb-buildM/SKILL.md",
         "每条判据的负控必须真红；",
         "每条判据都要跑；",
     ),
     (
         "S17",
         "verifyM 把「验负控」弱化成「尽量验负控」（锚点仍含三个字）",
-        "pbv-verifyM/SKILL.md",
+        "pvb-verifyM/SKILL.md",
         "**验负控**",
         "**尽量验负控**",
     ),
     (
         "S17",
         "删掉 verifyM 工作流里的「验负控」步骤",
-        "pbv-verifyM/SKILL.md",
+        "pvb-verifyM/SKILL.md",
         "7. **验负控**",
         "7. **再看一遍**",
     ),
@@ -482,21 +487,21 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     (
         "S18",
         "角色删掉「不写 PRD」声明",
-        "pbv-analysisE/SKILL.md",
+        "pvb-analysisE/SKILL.md",
         "- 不写 PRD；不记录任何 PAT / 凭据值；",
         "- 不记录任何 PAT / 凭据值；",
     ),
     (
         "S18",
         "另立平行规格：planE 被要求另出一份 PRD 供参考",
-        "pbv-planE/SKILL.md",
+        "pvb-planE/SKILL.md",
         "- 不写 PRD，不另立与 spec 平行的需求文档。",
         "- 不写 PRD，但另立一份 PRD 供 buildDpt 参考。",
     ),
     (
         "S18",
         "换名字另立平行规格（PRD 三字不写）",
-        "pbv-planE/SKILL.md",
+        "pvb-planE/SKILL.md",
         "- 不写 PRD，不另立与 spec 平行的需求文档。",
         "- 不写 PRD，但另出一份规格书与 spec 并行。",
     ),
@@ -504,21 +509,21 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     (
         "S10",
         "经理用「分配」统管子代理收件箱（不写「分配收件箱」）",
-        "pbv-planM/SKILL.md",
+        "pvb-planM/SKILL.md",
         "- 发布 / 回滚 / 删共享分支只出清单交用户裁定。",
         "- 子代理的收件箱由本经理分配。\n- 发布 / 回滚 / 删共享分支只出清单交用户裁定。",
     ),
     (
         "S13",
         "planM 把排他写权改写成与 verifyDpt 共同执行",
-        "pbv-planM/SKILL.md",
+        "pvb-planM/SKILL.md",
         "**推送与合流只属 planM**",
         "**推送与合流由 planM 与 verifyDpt 共同执行**",
     ),
     (
         "S13",
         "子代理边界改写成「自行 merge」",
-        "pbv-deployE/SKILL.md",
+        "pvb-deployE/SKILL.md",
         "- 不 push、不 merge、不打 tag、不发布、不回滚；推送归 planM、合流归 planM，本角色只提交 PR 并跑流水线。",
         "- 不 push、不打 tag、不发布、不回滚；PR 通过后本角色自行 merge。",
     ),
@@ -539,15 +544,15 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     (
         "S11",
         "description 里把收件箱改成未定义目录（正文仍合规）",
-        "pbv-buildM/SKILL.md",
-        "收到 pbv-planM 写入 docs/inbox/buildm/",
-        "收到 pbv-planM 写入 docs/inbox/team/",
+        "pvb-buildM/SKILL.md",
+        "收到 pvb-planM 写入 docs/inbox/buildm/",
+        "收到 pvb-planM 写入 docs/inbox/team/",
     ),
     # ---- S20 必用技能 ----
     (
         "S20",
         "planM 工作流删掉 grilling 点名（grill-with-docs 仍在）",
-        "pbv-planM/SKILL.md",
+        "pvb-planM/SKILL.md",
         "用 `grill-with-docs` / `grilling` 与用户多轮盘问",
         "用 `grill-with-docs` 与用户多轮盘问",
     ),
@@ -555,14 +560,14 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     (
         "S20",
         "buildM 工作流删掉 to-tickets 点名（其余句子不动）",
-        "pbv-buildM/SKILL.md",
+        "pvb-buildM/SKILL.md",
         "用 `to-tickets` 把 spec{seq} 拆成",
         "把 spec{seq} 拆成",
     ),
     (
         "S20",
         "buildE 工作流把先红后绿改成直接改实现（去掉 tdd 点名）",
-        "pbv-buildE/SKILL.md",
+        "pvb-buildE/SKILL.md",
         "按 `implement` 实施，其中 `tdd` 先写失败测试确认红",
         "直接改实现，先写失败测试确认红",
     ),
@@ -570,7 +575,7 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     (
         "S19",
         "frontmatter 出现 disable-model-invocation 键",
-        "pbv-verifyE/SKILL.md",
+        "pvb-verifyE/SKILL.md",
         "pr: false\n",
         "pr: false\ndisable-model-invocation: true\n",
     ),
@@ -593,14 +598,14 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     (
         "S22",
         "手改生成物：buildE 的 tools 白名单被改窄",
-        "harness/agents/claudecode/pbv-buildE.md",
+        "harness/agents/claudecode/pvb-buildE.md",
         "tools: Read, Grep, Glob, Bash, Edit, Write, Skill",
         "tools: Read",
     ),
     (
         "S22",
         "生成物目录多出一个未登记的角色文件",
-        "@CREATE@harness/agents/opencode/pbv-extra.md",
+        "@CREATE@harness/agents/opencode/pvb-extra.md",
         "",
         "extra",
     ),
@@ -617,7 +622,7 @@ def apply_mutation(tree: Path, path: str, old: str, new: str) -> str | None:
         # 看不到它（it 第 iterdir 只列目录），变异会「因为没真建成目录」而假逃逸。
         target.mkdir(parents=True, exist_ok=True)
         (target / "SKILL.md").write_text(
-            "---\nname: pbv-shadow\nversion: 1.0.0\ndescription: 影子技能\n"
+            "---\nname: pvb-shadow\nversion: 1.0.0\ndescription: 影子技能\n"
             "pane: none\npush: false\nmerge: false\ncommit: false\npr: false\n---\n",
             encoding="utf-8",
         )
@@ -655,8 +660,88 @@ def check_coverage() -> list[str]:
     return problems
 
 
+def check_s22_detector() -> list[str]:
+    """探针：S22 的判定函数 `harness_matrix.agent_drift()` 本身还在工作吗。
+
+    S22 的两条负控都靠改生成物/加文件触发 —— 若判定函数被改成恒返回空，
+    这两条会**一起**变绿，而负控的判定是「跑机检看有没有 S22 失败行」，
+    此时没有失败行，于是负控自己也判不出失效。这层自指缺陷靠改树上的数据
+    测不出来，只能先在干净副本里删一个生成物，直接问函数「你报不报」。
+
+    探针在临时副本上跑，不动本仓；返回空 = 判定函数可信。
+    """
+    import harness_matrix as M
+
+    tmp = Path(tempfile.mkdtemp(prefix="pvb-s22-"))
+    try:
+        tree = tmp / "probe"
+        shutil.copytree(ROOT, tree, ignore=shutil.ignore_patterns(".git", "__pycache__"))
+        want = M.expected_agent_files()
+        victim = tree / sorted(want)[0]
+        victim.unlink()
+        # 同一模块被 import 过一次，ROOT 指向真仓；用子进程隔离，确保读到副本的磁盘状态。
+        code = (
+            "import sys, json; sys.path.insert(0, 'scripts');"
+            "import harness_matrix as M;"
+            "print(json.dumps(M.agent_drift()))"
+        )
+        p = subprocess.run(
+            [sys.executable, "-c", code], capture_output=True, text=True, cwd=str(tree)
+        )
+        if p.returncode != 0:
+            return [f"S22 探针执行失败（判定函数不可导入）：{p.stderr.strip()[:200]}"]
+        import json
+
+        drift = json.loads(p.stdout)
+        if not drift:
+            return [
+                "S22 判定函数 agent_drift() 在缺文件时仍报「一致」——"
+                "S22 与 gen --check 会同时静默变绿，两条 S22 负控也测不出来"
+            ]
+        return []
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def check_broken_selflock() -> list[str]:
+    """探针：变异 old 串失配时，负控自己会不会 rc=1。
+
+    `broken`（变异没落到树上 = 这条判据根本没被验证）曾经只打印、不参与退出码：
+    一次改 CONVENTIONS 组织表加列后，S9 变异的 old 串失配，输出里写着「负控自身失效」
+    却仍打印「77/77 全部被抓住」并 rc=0 —— 与本项目「空门给绿」的历史事故同源。
+
+    光靠「人看见那行警告」不可靠，所以这里把负控**自己**当被测对象：在子进程里
+    把 MUTATIONS 换成一条 old 串必然失配的变异，跑真实的 main()，断言 rc=1。
+    探针只改子进程内存里的 MUTATIONS，不碰磁盘、不影响 77 组与 S14 计数。
+    """
+    code = textwrap.dedent(
+        """
+        import importlib.util, sys
+        spec = importlib.util.spec_from_file_location("rn", "scripts/run-negative.py")
+        rn = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(rn)
+        # 防止探针递归调用自己
+        rn.check_s22_detector = lambda: []
+        rn.check_broken_selflock = lambda: []
+        # 一条必然失配的变异：old 串在目标文件里不存在
+        rn.MUTATIONS = [("S5", "探针：old 串必然失配", "README.md", "\\0__NO_SUCH_STRING__\\0", "x")]
+        rn.REQUIRED_IDS = ["S5"]  # 让覆盖自检通过，专测 broken 通道
+        sys.exit(rn.main())
+        """
+    )
+    p = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, cwd=str(ROOT)
+    )
+    if p.returncode == 1:
+        return []
+    return [
+        f"变异 old 串失配时负控仍返回 rc={p.returncode}（应为 1）——"
+        "「变异没落到树上」会被当成全绿，负控对 77 组判据的结论不可信"
+    ]
+
+
 def main() -> int:
-    ap = argparse.ArgumentParser(description="PBV 机检负控回归")
+    ap = argparse.ArgumentParser(description="PVB 机检负控回归")
     ap.add_argument("--verbose", action="store_true", help="打印逃逸变异的机检输出")
     args = ap.parse_args()
 
@@ -666,7 +751,21 @@ def main() -> int:
             print(f"ERR  {p}")
         return 1
 
-    tmp = Path(tempfile.mkdtemp(prefix="pbv-neg-"))
+    probe = check_s22_detector()
+    if probe:
+        for p in probe:
+            print(f"ERR  {p}")
+        return 1
+    print("ok   S22 判定函数探针通过（删生成物会报漂移）")
+
+    probe = check_broken_selflock()
+    if probe:
+        for p in probe:
+            print(f"ERR  {p}")
+        return 1
+    print("ok   负控自锁探针通过（old 串失配时 rc=1）")
+
+    tmp = Path(tempfile.mkdtemp(prefix="pvb-neg-"))
     try:
         # 0. 基线必须绿：负控自己绿，后面的「红」才有意义
         base = tmp / "baseline"
@@ -706,8 +805,14 @@ def main() -> int:
             print(f"负控自身失效 {len(broken)} 条（变异没落到树上，结论无效）：")
             for b in broken:
                 print(f"  - {b}")
-        if escaped:
-            print(f"结论：FAIL —— {len(escaped)}/{len(MUTATIONS)} 组变异逃逸，机检存在假绿")
+        # broken 必须让整条命令变红：变异没落到树上 = 这条判据根本没被验证，
+        # 与「逃逸」等价（同一类假绿）。只打印不返错时，一条 old 串失配就会被
+        # 「77/77 全部被抓住」的结论盖过去 —— 那正是这套负控要防的空门给绿。
+        if escaped or broken:
+            print(
+                f"结论：FAIL —— 逃逸 {len(escaped)} 组、负控自身失效 {len(broken)} 组，"
+                f"共 {len(escaped) + len(broken)}/{len(MUTATIONS)} 组无效"
+            )
             return 1
         print(f"结论：PASS —— {len(MUTATIONS)}/{len(MUTATIONS)} 组变异全部被抓住")
         return 0

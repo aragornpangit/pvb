@@ -1,5 +1,5 @@
 #!/bin/sh
-# PBV 提交前门禁：结构机检 + 负控回归。任一失败即拒绝提交。
+# PVB 提交前门禁：结构机检 + 负控回归。任一失败即拒绝提交。
 #
 # 装法（在套件根目录执行一次）：
 #   ln -sf ../../scripts/pre-commit .git/hooks/pre-commit
@@ -17,4 +17,5 @@ root=$(git rev-parse --show-toplevel)
 cd "$root"
 
 python3 scripts/check-suite.py
+python3 scripts/gen-harness-agents.py --check
 python3 scripts/run-negative.py
