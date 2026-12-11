@@ -10,6 +10,30 @@
 `SKILL_VERSIONS`；任何升版都必须同时改那张表，否则 S1 判 FAIL —— 版本漂移必须在
 diff 里显形。
 
+## 3.1.0 — 2026-12-11
+
+补全四 harness 子代理定义功能，把它从半成品接进机检与提交门：
+
+### 机检与负控
+
+- **S21**：四 harness 矩阵（`scripts/harness_matrix.py`）与差异文档（`harness/<name>.md`）一致——逐家锚住实测版本、统一安装根、harness 名与子代理机制，并校验文档集合与矩阵一一对应。
+- **S22**：子代理定义生成物逐字节等于 `harness_matrix.render_agent()`，手改/漏文件/多文件都 FAIL。与 `gen-harness-agents.py --check` 共用同一判定。
+- 检查项 S1–S20 → **S1–S22**；负控 70 组 → **73 组**，新增 S21 两条（改安装根、改标题）、S22 两条（手改白名单、多出未登记角色），另删一条与既有 S5 变异同手法的重复项。README 的区间与条数同步。
+- `harness/` 登记进非技能目录，生成物文件名（带大写 E/M）开精确例外，不把大写放行到全树。
+
+### 兼容性实测修正
+
+- 四家实测版本全部刷新：claude 2.1.337→2.1.345、codex 0.174.0→0.177.1、pi 1.8.0→1.9.1、opencode 2.4.5→2.5.1；矩阵与差异文档同步。
+- 删掉 opencode「`~/.opencode/skills` 不是发现根」的过期说法（2.5.1 实测该目录参与发现）。
+- `scripts/pre-commit` 注释的负控组数 48 → 73。
+
+### 审计清理
+
+- **死代码**：`check-suite.py` 的 `SELF_REF`（定义后从未引用）、`Report.warn()` 与 `--strict`（`warn()` 从未被调用，该开关是空功能）、`NON_SKILL_DIRS` 里不存在的 `tests`、`harness_matrix._common_body()` 未使用的 `harness` 形参，全部删除。
+- **单一来源**：外部技能绑定表从两份（`check-suite.REQUIRED_EXT_SKILLS` + `harness_matrix.EXT_SKILLS`）并成一份，S20 改读 `harness_matrix.EXT_SKILLS`；原注释称 S20 用它、实际没用，已一并纠正。
+- **文档矛盾**：README「verifyE 判 PASS」改 verifyM（与 `pbv-verifyE` 边界冲突）；契约 `acc{MM}` 改 `acc{M}`；`paneName=analysisM`（带项目前缀）改为 `<项目名>-analysisM`（原写法自相矛盾，锚点同步）；「例外只有三类」补齐 `CHANGELOG.md` 与生成物角色名两类实际例外；删掉无人使用的 `researchReport` / `analysisReport` 术语规则；README 把「四家只铺一处」与五家软链落点的冲突写清（`.codebuddy` / `.hermes` 未实测、不进矩阵）；S19 扫描范围表述改为「技能与根级文档」（`scripts/` 与 `harness/` 不在扫描范围）。
+- **过期事实**：`implement-spec` 只在 `~/.claude/skills` 有、`pr` 全盘未装，写进 README 的 `[SKILL_UNAVAILABLE]` 提示；三份 harness 文档的装法去掉硬编码 `/home/pxy/skills/pbv`，改 `git rev-parse --show-toplevel`。
+
 ## 3.0.0 — 2026-12-10
 
 按「spec 驱动、四部门九角色」重写整套契约。**不兼容 2.x**：角色名、目录、产物

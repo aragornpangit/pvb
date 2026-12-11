@@ -12,7 +12,7 @@
 | analysisDpt 调研分析 | `pbv-analysisM` | `pbv-analysisE` |
 
 四权分立（一部门一权，不跨部门兼权）：实现与 commit 权（buildDpt）≠ 验证权（verifyDpt）≠ 推送与合流权（planDpt）≠ 调研与审计权（analysisDpt）。
-具体落点：`git commit` 由 buildE 落、buildM 核对；票分支推送、main 的 merge 与 push 只归 planM；testcase / CI / CD 与 PR 提交归 verifyDpt（verifyE 判 PASS、deployE 跑流水线并提 PR）；发布与回滚不属任何角色，只出清单交用户裁定。
+具体落点：`git commit` 由 buildE 落、buildM 核对；票分支推送、main 的 merge 与 push 只归 planM；testcase / CI / CD 与 PR 提交归 verifyDpt（verifyM 判 PASS、deployE 跑流水线并提 PR）；发布与回滚不属任何角色，只出清单交用户裁定。
 
 这套划分不是只写在文档里：每个 `SKILL.md` 的 frontmatter 用 `pane` / `push` / `merge` / `commit` / `pr` 五键自报权限，机检拿脚本内的 `RIGHTS` 期望表逐角色比对，声明与正文表述不一致即 FAIL。
 
@@ -36,6 +36,26 @@
 - 子代理**不得持有 pane、收件箱或句柄**，走 harness 原生 subagent 派生，只向派发它的经理回报。
 - 技能名带套件前缀（`pbv-planM`），pane 名带项目前缀（`myproj-planM`），两者不同。
 
+## 多 harness 子代理定义
+
+五个子代理（planE / buildE / verifyE / deployE / analysisE）在四家 harness 上以不同机制派生，差异集中记在 `harness/<name>.md`，机器事实集中在 `scripts/harness_matrix.py`：
+
+| harness | 技能发现 | 子代理机制 | 定义目录 |
+|---|---|---|---|
+| claudecode | `Skill` 工具 / `/pbv-<role>` | 原生命名子代理 | `~/.claude/agents/` |
+| codex | prompt 注入清单，无 slash | prompt 内联（无定义目录） | — |
+| pi | prompt 注入 + `skills:` 白名单 | 原生（`pi-subagents`） | `~/.pi/agent/agents/` |
+| opencode | `skill({id})` / `@pbv-<role>` | 原生 subagent | `~/.config/opencode/agents/` |
+
+矩阵内的四家（claudecode / codex / pi / opencode）只铺 `~/.agents/skills` 一处技能。claude / pi / opencode 的子代理定义由 `harness_matrix.py` 的 `render_agent()` 单一来源生成，**手改生成物即失败**：S21 校验矩阵与差异文档一致，S22 校验生成物逐字节不漂移，负控各配两条。codex 无定义目录，角色正文内联进派生提示。重生成与校验：
+
+```bash
+python3 scripts/gen-harness-agents.py --write   # 改矩阵/渲染函数后重生成
+python3 scripts/gen-harness-agents.py --check   # 只比对
+```
+
+差异文档里的「实测版本」随 CLI 升级而漂移：S21 把矩阵 `source` 的版本锚进文档，改版本必须两处同步。最近一次实测（2026-12-11）：claude 2.1.345 / codex 0.177.1 / pi 1.9.1 / opencode 2.5.1。
+
 ## 装到本机（软链，不拷贝）
 
 ```bash
@@ -56,10 +76,24 @@ for h in .claude .codex .codebuddy .opencode .hermes; do
 done
 ```
 
+矩阵只覆盖 claudecode / codex / pi / opencode 四家（`scripts/harness_matrix.py`）：只有这四家实测过技能发现与子代理派生，S21 / S22 也只校验它们。`.codebuddy` 与 `.hermes` 只是额外的软链落点，**未实测、不进矩阵、不生成子代理定义**。
+
 pi 不需要单独落点：pi 同时扫 `~/.agents/skills/` 与 `~/.pi/agent/skills/`，两处同名会重复登记（name collision），只走 `~/.agents/skills/`。
 codex 的 `~/.codex/skills` 与 `~/.agents/skills` 同扫，注意不要在两处各放一份实体。
 
-引用而不 vendored 的外部技能（`grill-with-docs` / `grilling` / `to-spec` / `to-tickets` / `implement-spec` / `implement` / `tdd` / `code-review` / `pr`）须另装；其中 `pr` 目前多数环境未安装，缺失时按 `[SKILL_UNAVAILABLE]` 口径改用直读其 `SKILL.md`。**引用它们时务必删除其 frontmatter 的 `disable-model-invocation` 字段**——该字段让技能只能人工 `/` 调起，子代理派生时调不到，工作流会静默退化成 agent 自己猜；本仓出现该字段即被 S19 判 FAIL。
+子代理定义另装（codex 无定义目录，跳过）：
+
+```bash
+AGENTS="planE buildE verifyE deployE analysisE"
+mkdir -p ~/.claude/agents ~/.config/opencode/agents ~/.pi/agent/agents
+for s in $AGENTS; do
+  ln -sfn "$SRC/harness/agents/claudecode/pbv-$s.md" ~/.claude/agents/pbv-$s.md
+  ln -sfn "$SRC/harness/agents/opencode/pbv-$s.md" ~/.config/opencode/agents/pbv-$s.md
+  ln -sfn "$SRC/harness/agents/pi/pbv-$s.md" ~/.pi/agent/agents/pbv-$s.md
+done
+```
+
+引用而不 vendored 的外部技能（`grill-with-docs` / `grilling` / `to-spec` / `to-tickets` / `implement-spec` / `implement` / `tdd` / `code-review` / `pr`）须另装。2026-12-11 本机实测：`pr` 全盘未安装；`implement-spec` 只在 `~/.claude/skills` 有，`~/.agents/skills` 与 `~/.codebuddy/skills` 都没有 —— 即 codex / pi / opencode / codebuddy 上 buildM 的 `implement-spec` 必然缺失，按 `[SKILL_UNAVAILABLE]` 口径改用直读其 `SKILL.md`。**引用它们时务必删除其 frontmatter 的 `disable-model-invocation` 字段**——该字段让技能只能人工 `/` 调起，子代理派生时调不到，工作流会静默退化成 agent 自己猜；本仓**技能与根级文档**出现该字段即被 S19 判 FAIL（`scripts/` 与 `harness/` 不在 S19 扫描范围）。
 
 ## 落地到被服务项目
 
@@ -77,9 +111,9 @@ mkdir -p docs/plan/spec docs/build docs/verify docs/analysis docs/handoff \
 ## 校验
 
 ```bash
-python3 scripts/check-suite.py            # S1–S20
-python3 scripts/check-suite.py --strict   # 警告也算失败，用于 CI
-python3 scripts/run-negative.py           # 负控回归：70 组变异必须全部让机检变红
+python3 scripts/check-suite.py            # S1–S22
+python3 scripts/run-negative.py           # 负控回归：73 组变异必须全部让机检变红
+python3 scripts/gen-harness-agents.py --check  # 子代理定义生成物不漂移
 ```
 
 退出码：`0` 通过，`1` 有错，`2` 用法错误。检查项见脚本头部注释。
@@ -108,9 +142,13 @@ pbv-verifyE/SKILL.md        验证工程师（子代理）
 pbv-deployE/SKILL.md        部署工程师（子代理，跑 CI/CD、提 PR）
 pbv-analysisM/SKILL.md      调研分析部门经理
 pbv-analysisE/SKILL.md      调研与分析工程师（子代理）
-scripts/check-suite.py      结构机检（S1–S20）
-scripts/run-negative.py     负控回归（证明机检抓得住错误）
-scripts/pre-commit          提交前钩子（装到 .git/hooks/pre-commit）
+scripts/check-suite.py         结构机检（S1–S22）
+scripts/run-negative.py        负控回归（73 组，证明机检抓得住错误）
+scripts/harness_matrix.py      四 harness 矩阵（机器单一来源）
+scripts/gen-harness-agents.py  子代理定义生成物写盘/漂移校验
+scripts/pre-commit             提交前钩子（装到 .git/hooks/pre-commit）
+harness/<name>.md              四家 harness 的技能/子代理差异实测
+harness/agents/<name>/         claude/pi/opencode 子代理定义生成物
 ```
 
 ## 与 pab 的关系

@@ -22,8 +22,10 @@
   S18 产品规格只存 spec：全角色声明不写 PRD，且不得出现要求写 PRD 的表述
   S19 任何技能文件不得携带 disable-model-invocation（子代理派生时调不到被引用技能）
   S20 每个角色必须点名自己该用的外部技能（删掉点名等于让 agent 临场猜用哪把工具）
+  S21 四 harness 矩阵与各 harness 差异文档一致（版本、唯一安装根、子代理机制）
+  S22 子代理定义生成物不漂移（与 harness_matrix.render_agent() 逐字节一致）
 
-退出码：0 通过；1 有错（--strict 时警告也算错）；2 用法错误。
+退出码：0 通过；1 有错；2 用法错误。
 """
 
 from __future__ import annotations
@@ -34,6 +36,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# 渲染函数与差异文档共用同一份矩阵，避免「生成物」与「校验口径」各说各话。
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import harness_matrix as M  # noqa: E402
 
 # 部门 → {经理, [子代理]}
 DEPARTMENTS = {
@@ -47,7 +52,7 @@ SUBAGENTS = [s for _, subs in DEPARTMENTS.values() for s in subs]
 ROLES = MANAGERS + SUBAGENTS
 SKILLS = [f"pbv-{r}" for r in ROLES]
 
-CHECK_IDS = [f"S{i}" for i in range(1, 21)]
+CHECK_IDS = [f"S{i}" for i in range(1, 23)]
 
 SKILL_MAX_BYTES = 4800
 DECL_KEYS = ("pane", "push", "merge", "commit", "pr")
@@ -107,21 +112,14 @@ NEG_CONTROL_ANCHORS = {
 # planM 必须在派 verifyDpt 之前推票分支，否则托管 CI 拿不到远端 ref（S9/S13 校验）
 PLAN_PUSH_ORDER = "先推票分支"
 
-# 外部技能绑定：f157 规格逐角色点名。删掉点名不会有任何报错——agent 照旧能干活，
-# 只是改用自己习惯的做法（不拆票、不先红后绿、不跑两轴评审），产物形态随之漂移。
-# 角色没列在这里 = 该角色不承担需要外部技能的动作（verifyE / analysisE）。
-REQUIRED_EXT_SKILLS = {
-    "planM": ("grill-with-docs", "grilling", "to-spec"),
-    "planE": ("to-spec",),
-    "buildM": ("to-tickets", "implement-spec"),
-    "buildE": ("implement", "tdd", "code-review"),
-    "verifyM": ("code-review",),
-    "deployE": ("pr",),
-    "analysisM": ("Brave Search",),
-}
+# 外部技能绑定：单一来源是 `harness_matrix.EXT_SKILLS`（pi 的 agent 文件也用它生成
+# `skills:` 白名单）。删掉点名不会有任何报错——agent 照旧能干活，只是改用自己习惯的
+# 做法（不拆票、不先红后绿、不跑两轴评审），产物形态随之漂移。
+# 空元组 = 该角色不承担需要外部技能的动作（verifyE / analysisE）。
 
 # 非技能目录：不参与 S4 的未登记目录判定
-NON_SKILL_DIRS = {"scripts", "tests"}
+# harness/ 是生成物目录（子代理定义 + 差异文档），不是技能，由 S21/S22 单独校验。
+NON_SKILL_DIRS = {"scripts", "harness"}
 SKIP_PARTS = {".git", "__pycache__"}
 
 # 旧品牌 / 项目专有残留（在技能正文里出现即错）
@@ -171,7 +169,7 @@ CONVENTIONS_ANCHORS = [
     "- 收件人必须在开工前读 inbox 原件，**不接受只凭门铃文字开工**。",
     # 委托调研的收件人是 pane 名而不是技能名：写成技能名时 orchestration send
     # 永远命中 0 个 pane，委托静默丢件。
-    "- planM 委托 analysisM 调研时，收件人是 pane 名 `paneName=analysisM`（带项目前缀），不是技能名。",
+    "- planM 委托 analysisM 调研时，收件人是 pane 名 `<项目名>-analysisM`（带项目前缀），不是技能名。",
 ]
 
 # 越权授予：按 token 逐个查。未获授权的角色，任何提到该 token 的分句都必须带否定词，
@@ -297,8 +295,6 @@ INBOX_GRANT_VERB = re.compile(
     # 无「收件箱」后缀的换词形态：「子代理的收件箱由本经理分配」实测逃逸。
     r"|分配|指派|统一|集中|接收|保管|汇总收"
 )
-SELF_REF = re.compile(r"本经理|本角色|本技能|本部门|我方|我们|我(?!们)")
-
 # 写权反查用的更细分句：中文长句里逗号常常并列两件事
 # （「票分支推送由本部门执行，合流归 planM」），只按句号切会让后半句的合规
 # 归属豁免前半句的自揽，实测逃逸。
@@ -395,14 +391,10 @@ class Report:
 
     def __init__(self) -> None:
         self.errors: list[str] = []
-        self.warns: list[str] = []
         self._pending: list[str] = []
 
     def err(self, msg: str) -> None:
         self.errors.append(msg)
-
-    def warn(self, msg: str) -> None:
-        self.warns.append(msg)
 
     def ok(self, msg: str) -> None:
         self._pending.append(msg)
@@ -439,9 +431,29 @@ def _section(body: str, title: str) -> str:
     return m.group(1) if m else ""
 
 
-def filename_ok(name: str) -> bool:
-    """文件名合规判定：允许白名单固定名，以及时间戳 T 一处大写。"""
+def _is_generated_agent(rel: Path) -> bool:
+    """是否为子代理定义生成物 harness/agents/<harness>/pbv-<role>.md。
+
+    角色名含大写 E/M（planE、buildM…），按契约正文一律小写处理，这里只认
+    「精确目录 + 精确角色集」，不把大写放行到全树（矩阵里 kind=prompt 的
+    codex 即使出现这种文件也会被 S22 判多余）。
+    """
+    parts = rel.as_posix().split("/")
+    if len(parts) != 4 or parts[0] != "harness" or parts[1] != "agents":
+        return False
+    if parts[2] not in M.HARNESSES:
+        return False
+    fname = parts[3]
+    if not (fname.startswith("pbv-") and fname.endswith(".md")):
+        return False
+    return fname[len("pbv-") : -len(".md")] in M.AGENT_ROLE_ORDER
+
+
+def filename_ok(name: str, rel: Path | None = None) -> bool:
+    """文件名合规判定：白名单固定名、时间戳 T、生成物角色名三处例外。"""
     if name in UPPER_NAME_WHITELIST:
+        return True
+    if rel is not None and _is_generated_agent(rel):
         return True
     return re.fullmatch(r"[a-z0-9._-]+", UPPER_IN_NAME.sub("", name)) is not None
 
@@ -681,7 +693,7 @@ def check_filenames(rep: Report) -> None:
     for p in sorted(ROOT.rglob("*")):
         if SKIP_PARTS & set(p.parts) or not p.is_file():
             continue
-        if not filename_ok(p.name):
+        if not filename_ok(p.name, p.relative_to(ROOT)):
             rep.err(f"S5 文件名非法: {p.relative_to(ROOT)}")
     # 技能目录只许有 SKILL.md：命名规则只挡得住大写（NOTES.md），小写私加
     # 参考件（references/、notes.md）照样进树，而技能加载器不读它们，
@@ -1169,7 +1181,8 @@ def check_ext_skills(rep: Report) -> None:
     （不拆票、不先红后绿、不跑两轴评审），产物形态随之漂移（探针实测）。
     匹配按词边界而非子串：`implement-spec` 不能顶替 `implement`。
     """
-    for role, names in REQUIRED_EXT_SKILLS.items():
+    required = {r: n for r, n in M.EXT_SKILLS.items() if n}
+    for role, names in required.items():
         skill = f"pbv-{role}"
         f = ROOT / skill / "SKILL.md"
         if not f.is_file():
@@ -1186,13 +1199,100 @@ def check_ext_skills(rep: Report) -> None:
                 "（删点名不会报错，只会让 agent 改用自己习惯的做法）"
             )
     if not rep.errors:
-        rep.ok(f"S20 {len(REQUIRED_EXT_SKILLS)} 个角色均点名了各自的外部技能")
+        rep.ok(f"S20 {len(required)} 个角色均点名了各自的外部技能")
+
+
+def check_harness_docs(rep: Report) -> None:
+    """S21：harness 矩阵与四份差异文档一致。
+
+    矩阵是单一机器来源，差异文档是给人看的。两边说同一个事实却各写一份时，
+    改一处漏一处没人发现 —— 正是本套件在文档层反复抓的漂移。逐条锚住
+    「版本 / 唯一安装根 / harness 名」三类事实，外加文档集合与矩阵一一对应。
+    """
+    docs_on_disk = {
+        p.relative_to(ROOT).as_posix() for p in ROOT.glob("harness/*.md") if p.is_file()
+    }
+    docs_in_matrix = {h["doc"] for h in M.HARNESSES.values()}
+    for rel in sorted(docs_on_disk - docs_in_matrix):
+        rep.err(f"S21 差异文档 {rel} 在矩阵里没有对应 harness（多出的文档）")
+    for rel in sorted(docs_in_matrix - docs_on_disk):
+        rep.err(f"S21 矩阵引用的差异文档 {rel} 不存在")
+
+    for name in M.HARNESS_ORDER:
+        cfg = M.HARNESSES[name]
+        doc = ROOT / cfg["doc"]
+        if not doc.is_file():
+            continue
+        text = doc.read_text(encoding="utf-8")
+        # 版本号：矩阵 source 里的实测版本必须出现在文档里，改版本必须同步两处。
+        mv = re.search(r"\b\d+\.\d+\.\d+\b", cfg["source"])
+        if mv and mv.group(0) not in text:
+            rep.err(
+                f"S21 {cfg['doc']} 缺矩阵记载的实测版本 {mv.group(0)!r}"
+                "（版本漂移须同步矩阵 source 与差异文档）"
+            )
+        # 四家共用同一个用户级安装根。只查路径字符串不够：文档在「发现根」清单里
+        # 必然也列出该路径，把「本套件只铺 …」那句改掉后关键词仍在，实测逃逸。
+        # 锚到「只铺 <根>」这句载重声明，改落点必须改这句。
+        install_anchor = f"本套件只铺 **`{cfg['dir_user']}`**"
+        if install_anchor not in text:
+            rep.err(
+                f"S21 {cfg['doc']} 未声明统一安装根 {cfg['dir_user']!r}"
+                "（须写「本套件只铺 …」句）"
+            )
+        # 文档标题必须点名自己是哪家 harness，避免一份文档冒充多家。
+        first = text.splitlines()[0].lower() if text.splitlines() else ""
+        if name not in first:
+            rep.err(f"S21 {cfg['doc']} 标题未点名 harness {name!r}")
+        # 子代理机制：native 需写定义目录，prompt 需写「无定义目录」。
+        sub = cfg["subagent"]
+        if sub["kind"] == "native":
+            if not sub["dir_user"] or sub["dir_user"] not in text:
+                rep.err(f"S21 {cfg['doc']} native 子代理未写定义目录 {sub['dir_user']!r}")
+        elif sub["kind"] == "prompt" and "定义目录" not in text and "定义文件" not in text:
+            rep.err(f"S21 {cfg['doc']} prompt 子代理未说明无定义目录")
+    if not rep.errors:
+        rep.ok(f"S21 四 harness 矩阵与差异文档一致（{len(M.HARNESSES)} 家）")
+
+
+def check_harness_agents(rep: Report) -> None:
+    """S22：子代理定义生成物必须与 harness_matrix.render_agent() 逐字节一致。
+
+    gen-harness-agents.py --check 用同一套判定；这里把它接进提交门，
+    任何手改生成物、漏文件、多文件都会在 check-suite.py 里显形。
+    """
+    want: dict[str, str] = {}
+    for h in M.HARNESS_ORDER:
+        if M.HARNESSES[h]["subagent"]["kind"] != "native":
+            continue
+        for role in M.AGENT_ROLE_ORDER:
+            want[M.agent_path(h, role)] = M.render_agent(h, role)
+
+    have: dict[str, Path] = {}
+    for h in M.HARNESS_ORDER:
+        d = ROOT / M.agent_dir(h)
+        if d.is_dir():
+            for p in sorted(d.iterdir()):
+                if p.is_file():
+                    have[p.relative_to(ROOT).as_posix()] = p
+
+    for rel in sorted(want):
+        p = have.get(rel)
+        if p is None:
+            rep.err(f"S22 缺子代理定义生成物 {rel}（重跑 gen-harness-agents.py --write）")
+        elif p.read_text(encoding="utf-8") != want[rel]:
+            rep.err(
+                f"S22 子代理定义生成物漂移 {rel}（手改过，"
+                "重跑 gen-harness-agents.py --write）"
+            )
+    for rel in sorted(set(have) - set(want)):
+        rep.err(f"S22 多余子代理定义生成物 {rel}（矩阵里没有对应角色/harness）")
+    if not rep.errors:
+        rep.ok(f"S22 子代理定义生成物一致（{len(want)} 个）")
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="PBV 套件结构机检")
-    ap.add_argument("--strict", action="store_true", help="警告也算失败")
-    args = ap.parse_args()
+    argparse.ArgumentParser(description="PBV 套件结构机检").parse_args()
 
     rep = Report()
 
@@ -1219,18 +1319,17 @@ def main() -> int:
     section("S18 只存 spec:", check_spec_only)
     section("S19 技能调用字段:", check_agent_field)
     section("S20 必用技能:", check_ext_skills)
+    section("S21 harness 矩阵:", check_harness_docs)
+    section("S22 子代理定义生成物:", check_harness_agents)
 
     print()
-    for w in rep.warns:
-        print(f"WARN  {w}")
     for e in rep.errors:
         print(f"FAIL  {e}")
 
-    n_err, n_warn = len(rep.errors), len(rep.warns)
-    if n_err or (args.strict and n_warn):
-        print(f"\n结论：FAIL（{n_err} 错，{n_warn} 警）")
+    if rep.errors:
+        print(f"\n结论：FAIL（{len(rep.errors)} 错）")
         return 1
-    print(f"\n结论：PASS（{n_warn} 警）")
+    print("\n结论：PASS")
     return 0
 
 

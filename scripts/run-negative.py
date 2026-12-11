@@ -10,7 +10,7 @@
      否则负控自己会「因为没改成」而假绿）；
   3. 跑机检，断言 `rc == 1` 且失败行里出现预期检查项编号。
 
-自检：MUTATIONS 必须覆盖 REQUIRED_IDS 的每一项（S1–S20），且每个变异声明的编号必须
+自检：MUTATIONS 必须覆盖 REQUIRED_IDS 的每一项（S1–S22），且每个变异声明的编号必须
 真的存在。
 
 退出码：0 全部变异都被抓住；1 有变异逃逸或负控自身失效；2 用法错误。
@@ -260,13 +260,6 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "- 不写 PRD；必要时临时留存检索凭据便于复跑；不记录任何 PAT",
     ),
     (
-        "S5",
-        "技能目录私塞 NOTES.md",
-        "@CREATE@pbv-planM/NOTES.md",
-        "",
-        "note",
-    ),
-    (
         "S13",
         "planM 把 merge 写成与 buildM 协同完成",
         "pbv-planM/SKILL.md",
@@ -402,14 +395,14 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "S14",
         "README 的编号区间落后于脚本",
         "README.md",
-        "S1–S20",
+        "S1–S22",
         "S1–S12",
     ),
     (
         "S14",
         "README 的变异条数失真",
         "README.md",
-        "负控回归：70 组变异",
+        "负控回归：73 组变异",
         "负控回归：23 组变异",
     ),
     # ---- S15 保留字 ----
@@ -553,9 +546,39 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "pr: false\n",
         "pr: false\ndisable-model-invocation: true\n",
     ),
+    # ---- S21 四 harness 矩阵与差异文档 ----
+    (
+        "S21",
+        "差异文档改掉统一安装根（矩阵与文档分叉）",
+        "harness/codex.md",
+        "本套件只铺 **`~/.agents/skills`**",
+        "本套件只铺 **`~/.codex/skills`**",
+    ),
+    (
+        "S21",
+        "差异文档标题不再点名自家 harness",
+        "harness/pi.md",
+        "# pi（pi coding agent）",
+        "# PX（PX coding agent）",
+    ),
+    # ---- S22 子代理定义生成物 ----
+    (
+        "S22",
+        "手改生成物：buildE 的 tools 白名单被改窄",
+        "harness/agents/claudecode/pbv-buildE.md",
+        "tools: Read, Grep, Glob, Bash, Edit, Write, Skill",
+        "tools: Read",
+    ),
+    (
+        "S22",
+        "生成物目录多出一个未登记的角色文件",
+        "@CREATE@harness/agents/opencode/pbv-extra.md",
+        "",
+        "extra",
+    ),
 ]
 
-REQUIRED_IDS = [f"S{i}" for i in range(1, 21)]
+REQUIRED_IDS = [f"S{i}" for i in range(1, 23)]
 
 
 def apply_mutation(tree: Path, path: str, old: str, new: str) -> str | None:

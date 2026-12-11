@@ -10,7 +10,7 @@
 |---|---|---|---|
 | planDpt 规划设计 | `pbv-planM` | `pbv-planE` | 与用户 grill 澄清 → 委托调研 → 固化 spec{seq} → 拆工单派 buildDpt → **推送票分支与合流 push main** → 裁决收口 |
 | buildDpt 构建实现 | `pbv-buildM` | `pbv-buildE` | 按 spec 拆票、派 buildE 并行实施、核对 diff、由 buildE 落 **git commit**；不 push、不 merge |
-| verifyDpt 验收发布 | `pbv-verifyM` | `pbv-verifyE` / `pbv-deployE` | 按 spec{seq}.acc{MM} 逐条判 PASS/FAIL/INCONCLUSIVE；**跑 testcase / CI / CD 归本部门**，PR 由 deployE 提交 |
+| verifyDpt 验收发布 | `pbv-verifyM` | `pbv-verifyE` / `pbv-deployE` | 按 spec{seq}.acc{M} 逐条判 PASS/FAIL/INCONCLUSIVE；**跑 testcase / CI / CD 归本部门**，PR 由 deployE 提交 |
 | analysisDpt 调研分析 | `pbv-analysisM` | `pbv-analysisE` | 按渠道并行调研、汇总 research report；只读审计：假修、遗漏、伪需求、处方安全洞 |
 
 四权分立（每个部门独占一权，任角色不得跨部门兼权）：**实现与 commit 权**（buildDpt：buildE 改代码并落 commit、buildM 核对）≠ **验证权**（verifyDpt：verifyE 判 PASS/FAIL、deployE 跑 CI/CD 并提 PR）≠ **推送与合流权**（planDpt：planM 推票分支、merge 并推 main）≠ **调研与审计权**（analysisDpt：analysisE 只读出证）。
@@ -69,12 +69,12 @@ docs/inbox/<role>/   经理间通信收件箱，role ∈ {planm, buildm, verifym
 - 点号后只允许 `acc` / `analysisreport` / `ticket` / `vrf` / `bld`。这份清单在脚本里是 `scripts/check-suite.py` 的 `RESERVED_EXTS`；新增保留字须同时改本行与 `RESERVED_EXTS`，S15 会比对二者，不一致即 FAIL。
 - `{seq}` 是 spec 序号，从 `1` 起自增、跨天不重置、作废不回收；`{M}` 是 spec 内的验收标准序号，同 spec 内自增；`{N}` 是同一身份的第 N 版。三者不可混用。
 - 时间戳用真实时间，`YYMMDD` 从年份起算（2026-12-10 → `261210`）。写错年份即视为过期件，由 verifyM 判红。
-- 文件名一律 ASCII 小写，分隔只用 `-` 与 `.`。例外只有三类，其余任何大写都算非法名：
-  1. 固定名：`SKILL.md`、`README.md`、`CONVENTIONS.md`；
+- 文件名一律 ASCII 小写，分隔只用 `-` 与 `.`。大写只有三处例外，其余任何大写都算非法名：
+  1. 固定名：`SKILL.md`、`README.md`、`CONVENTIONS.md`、`CHANGELOG.md`；
   2. 时间戳分隔符 `T`：`{YYMMDD}T{HHMM}`（如 `261210T1500`）里的 `T` 两侧必须都是数字；
-  3. 空：版本分隔符是小写 `v`，大写 `V` 版本写法已废止，出现即 FAIL。
-  机检 `scripts/check-suite.py` 的 S5 按前例实现；新增例外须同时改本节与 S5。
-- 正文里的术语写法（`researchReport`、`analysisReport`）不是文件名，落盘一律用小写。
+  3. 子代理定义生成物：`harness/agents/<harness>/pbv-<role>.md` 的角色名（`planE` / `buildE` / `verifyE` / `deployE` / `analysisE`）。
+  机检 `scripts/check-suite.py` 的 S5 按前例实现（`UPPER_NAME_WHITELIST` 与 `_is_generated_agent`）；新增例外须同时改本节与 S5。
+- 版本分隔符是小写 `v`，大写 `V` 写法已废止，出现即 FAIL。
 
 ## 通信协议（经理之间两步，缺一不可）
 
@@ -92,7 +92,7 @@ $ORCA orchestration send --to term_<handle> \
 - handle 是 runtime-scoped：每次发送前现查，不缓存、不 dual-send 新旧 handle。查法见下。
 - 收件人必须在开工前读 inbox 原件，**不接受只凭门铃文字开工**。
 - 经理→子代理**不走 inbox**，直接派生 subagent 并把工单写进派生提示。
-- planM 委托 analysisM 调研时，收件人是 pane 名 `paneName=analysisM`（带项目前缀），不是技能名。
+- planM 委托 analysisM 调研时，收件人是 pane 名 `<项目名>-analysisM`（带项目前缀），不是技能名。
 
 ## 寻址（现查，命中必须恰为 1 个）
 
@@ -129,6 +129,15 @@ print(hit[0]["handle"])
 | Brave Search 等 MCP | analysisM / analysisE | 渠道检索的补充来源 |
 
 引用这些技能时**一律删除其 frontmatter 里的 `disable-model-invocation` 字段**：该字段让技能只能被人工 `/` 调起，子代理派生时调不到，工作流会静默退化成「agent 自己瞎猜」。机检 S19 会对本仓出现该字段直接判 FAIL；S20 逐角色校验「该用的技能确实被点名」。
+
+## 多 harness 子代理定义
+
+五个子代理在 claudecode / codex / pi / opencode 四家 harness 上派生，机制不同，事实集中在 `scripts/harness_matrix.py`，给人看的差异写在 `harness/<name>.md`。
+
+- 技能只在 `~/.agents/skills` 一处铺设；四家各自的额外技能目录若也放同名实体会重复登记，软链到同一实体不算重复。
+- claude / pi / opencode 的子代理定义是生成物，由 `harness_matrix.py` 的 `render_agent()` 单一来源产出，手改必漂：S21 校验矩阵与差异文档一致，S22 校验生成物逐字节等于渲染结果。**定义文件不新增任何写权**——权限仍以技能 frontmatter 的 `pane / push / merge / commit / pr` 为唯一来源，定义层只承载加载技能与回报纪律。
+- codex 没有定义目录，角色身份靠派生提示内联的技能正文承载，不生成定义文件。
+- manager 四个角色是常驻 pane，不生成子代理定义文件；给它们生成等于把「一 pane 一身份」拆成两处。
 
 ## 验证语义（verifyM 与 planM 共用的判据口径）
 
