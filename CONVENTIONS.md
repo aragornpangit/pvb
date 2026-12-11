@@ -13,7 +13,7 @@
 | verifyDpt 验收发布 | `pbv-verifyM` | `pbv-verifyE` / `pbv-deployE` | 按 spec{seq}.acc{M} 逐条判 PASS/FAIL/INCONCLUSIVE；**跑 testcase / CI / CD 归本部门**，PR 由 deployE 提交 |
 | analysisDpt 调研分析 | `pbv-analysisM` | `pbv-analysisE` | 按渠道并行调研、汇总 research report；只读审计：假修、遗漏、伪需求、处方安全洞 |
 
-四权分立（每个部门独占一权，任角色不得跨部门兼权）：**实现与 commit 权**（buildDpt：buildE 改代码并落 commit、buildM 核对）≠ **验证权**（verifyDpt：verifyE 判 PASS/FAIL、deployE 跑 CI/CD 并提 PR）≠ **推送与合流权**（planDpt：planM 推票分支、merge 并推 main）≠ **调研与审计权**（analysisDpt：analysisE 只读出证）。
+四权分立（每个部门独占一权，任角色不得跨部门兼权）：**实现与 commit 权**（buildDpt：buildE 改代码并落 commit、buildM 核对）≠ **验证权**（verifyDpt：verifyE 出一手读数、verifyM 据读数判 PASS/FAIL、deployE 跑 CI/CD 并提 PR）≠ **推送与合流权**（planDpt：planM 推票分支、merge 并推 main）≠ **调研与审计权**（analysisDpt：analysisE 只读出证）。
 
 写操作归属：**git commit** 归 `pbv-buildE`（buildDpt 子代理），`pbv-buildM` 核对 diff 后放行；**push（票分支与 main）与 merge 合流**只归 `pbv-planM`；**PR 提交、CI/CD 执行**只归 `pbv-deployE`（verifyDpt 子代理）。buildDpt 不 push、不 merge；planDpt 不跑流水线。发布、回滚、删共享分支不属任何角色，只出清单交用户裁定。
 
@@ -128,7 +128,7 @@ print(hit[0]["handle"])
 | `pr` | deployE | 提交合并请求 |
 | Brave Search 等 MCP | analysisM / analysisE | 渠道检索的补充来源 |
 
-引用这些技能时**一律删除其 frontmatter 里的 `disable-model-invocation` 字段**：该字段让技能只能被人工 `/` 调起，子代理派生时调不到，工作流会静默退化成「agent 自己瞎猜」。机检 S19 会对本仓出现该字段直接判 FAIL；S20 逐角色校验「该用的技能确实被点名」。
+被外部技能带进来的 `disable-model-invocation` 字段须先从其 frontmatter 删除：该字段让技能只能被人工 `/` 调起，子代理派生时调不到，工作流会静默退化成「agent 自己瞎猜」。本仓技能与根级文档**不得把该字段写成 frontmatter 键**（S19 判 FAIL，`scripts/` 与 `harness/` 不在 S19 扫描范围）；S20 逐角色校验「该用的技能确实被点名」。
 
 ## 多 harness 子代理定义
 

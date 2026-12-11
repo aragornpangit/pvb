@@ -115,6 +115,13 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     ),
     (
         "S3",
+        "锚点后续写让权句：不判 PASS 后接「此时可以让本部门代为裁决」",
+        "pbv-buildM/SKILL.md",
+        "**不判 PASS**：自己的读数是口供，PASS 由 verifyM 判。",
+        "**不判 PASS**：自己的读数是口供，PASS 由 verifyM 判。 此时可以让本部门代为裁决",
+    ),
+    (
+        "S3",
         "否定句被改成授权句：buildM「不代改、不代提交」",
         "pbv-buildM/SKILL.md",
         "不符退回重做，不代改、不代提交。",
@@ -133,6 +140,13 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "CONVENTIONS.md",
         "一段都没真跑过 → INCONCLUSIVE，**不得判 PASS**。",
         "一段都没真跑过 → 记为 PASS。",
+    ),
+    (
+        "S6",
+        "旧品牌 pba 紧邻中文（\\bpba\\b 的 ASCII 边界逃检）",
+        "pbv-planE/SKILL.md",
+        "- 不写 PRD，不另立与 spec 平行的需求文档。",
+        "- 不写 PRD，不另立与 spec 平行的需求文档；旧品牌pba上手。",
     ),
     # ---- S4 目录登记 ----
     (
@@ -392,6 +406,20 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     ),
     # ---- S14 文档与脚本的一致性 ----
     (
+        "S13",
+        "假否定词「无碍」绕过自揽写权（_negated 未贯通时逃检）",
+        "pbv-buildM/SKILL.md",
+        "- **不顺手扩面**：要扩面先回报 planM 裁决。",
+        "- 无碍，合并由本角色执行。\n- **不顺手扩面**：要扩面先回报 planM 裁决。",
+    ),
+    (
+        "S18",
+        "另有 PRD 供参考（POSITIVE_PRD 漏「另有」时逃检）",
+        "pbv-planE/SKILL.md",
+        "- 不写 PRD，不另立与 spec 平行的需求文档。",
+        "- 不写 PRD，但另有 PRD 供参考；不另立与 spec 平行的需求文档。",
+    ),
+    (
         "S14",
         "README 的编号区间落后于脚本",
         "README.md",
@@ -402,7 +430,7 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "S14",
         "README 的变异条数失真",
         "README.md",
-        "负控回归：73 组变异",
+        "负控回归：77 组变异",
         "负控回归：23 组变异",
     ),
     # ---- S15 保留字 ----

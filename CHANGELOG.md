@@ -10,6 +10,14 @@
 `SKILL_VERSIONS`；任何升版都必须同时改那张表，否则 S1 判 FAIL —— 版本漂移必须在
 diff 里显形。
 
+## 3.1.1 — 2026-12-11
+
+文档矛盾清理与机检逃逸加固，幂等改动（角色编制、口径、版本表不变）：
+
+- **文档矛盾**：planM 委托调研的收件人从裸 `analysisM` 改为 `<项目名>-analysisM`（原写法 pane 命中为 0，委托会静默丢件）；契约四权分立句把「verifyE 判 PASS/FAIL」改为 verifyE 出读数、verifyM 据读数判定（原写法与 verifyE「不判 PASS」边界冲突）；analysisM 的「只读」限定为对他人产物只读（它本就是 `docs/analysis/` 唯一写者）；deployE 的证据落点明确为 `docs/verify/`；契约的 `disable-model-invocation` 规则区分「外部技能文件须删字段」与「本仓不得写成键（S19）」；CHANGELOG 删掉无来源的 f157 引用。
+- **机检逃逸加固**（均配负控）：S13 的否定判定改走 `_negated()`，堵住「无碍，合并由本角色执行」这类假否定词绕过；S18 的 `POSITIVE_PRD` 补「另有/出/准备/提供/编制」，堵住「另有 PRD 供参考」；S3 锚点自我封闭补句后续写判定，堵住「…不判 PASS。」后接「此时可以让本部门代为裁决」；S6 的 `\bpba\b` / `\bdmt\b` 改 lookaround，堵住中文紧邻字母时 ASCII 词边界不成立。
+- 负控 73 组 → **77 组**（新增 S3 锚点续写、S6 中文紧贴 pba、S13 假否定词、S18 另有 PRD 各一条），README 与 pre-commit 注释同步。
+
 ## 3.1.0 — 2026-12-11
 
 补全四 harness 子代理定义功能，把它从半成品接进机检与提交门：
@@ -72,7 +80,7 @@ diff 里显形。
 - **S19 技能调用字段**：任何文件不得把 `disable-model-invocation` 写成 frontmatter
   键 —— 该字段让被引用技能只能人工 `/` 调起，子代理派生时调不到，工作流会静默
   退化。判「键行」而不是「字段名出现」，文档才能直呼其名地讲这条规则。
-- **S20 必用技能**：七个角色各自必须点名 f157 规格指定的外部技能（planM 的
+- **S20 必用技能**：七个角色各自必须点名各自负责的外部技能（planM 的
   `grill-with-docs` / `grilling` / `to-spec`、buildM 的 `to-tickets` /
   `implement-spec`、buildE 的 `implement` / `tdd` / `code-review` 等）。只查
   「## 工作流」节：description 里通常也写着技能名，删步骤里的点名时按全文查会漏。

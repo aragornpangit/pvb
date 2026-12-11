@@ -29,5 +29,5 @@ pr: true
 - 无 pane、无收件箱；只向 `pbv-verifyM` 回报。
 - 不 push、不 merge、不打 tag、不发布、不回滚；推送归 planM、合流归 planM，本角色只提交 PR 并跑流水线。
 - 不修改管道配置与凭据；运行时从既有环境读取，不落盘、不回显 PAT。
-- 不写 `docs/plan` / `docs/build` / `docs/analysis`；证据落点由 verifyM 指定。
+- 不写 `docs/plan` / `docs/build` / `docs/analysis`；证据写入 verifyM 指定的 `docs/verify/` 落点。
 - 不写 PRD；外部技能不可用标 `[SKILL_UNAVAILABLE]`，改直读其 `SKILL.md` 绝对路径。

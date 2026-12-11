@@ -112,7 +112,7 @@ mkdir -p docs/plan/spec docs/build docs/verify docs/analysis docs/handoff \
 
 ```bash
 python3 scripts/check-suite.py            # S1–S22
-python3 scripts/run-negative.py           # 负控回归：73 组变异必须全部让机检变红
+python3 scripts/run-negative.py           # 负控回归：77 组变异必须全部让机检变红
 python3 scripts/gen-harness-agents.py --check  # 子代理定义生成物不漂移
 ```
 
@@ -143,7 +143,7 @@ pbv-deployE/SKILL.md        部署工程师（子代理，跑 CI/CD、提 PR）
 pbv-analysisM/SKILL.md      调研分析部门经理
 pbv-analysisE/SKILL.md      调研与分析工程师（子代理）
 scripts/check-suite.py         结构机检（S1–S22）
-scripts/run-negative.py        负控回归（73 组，证明机检抓得住错误）
+scripts/run-negative.py        负控回归（77 组，证明机检抓得住错误）
 scripts/harness_matrix.py      四 harness 矩阵（机器单一来源）
 scripts/gen-harness-agents.py  子代理定义生成物写盘/漂移校验
 scripts/pre-commit             提交前钩子（装到 .git/hooks/pre-commit）

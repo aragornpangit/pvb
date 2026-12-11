@@ -19,7 +19,7 @@ pr: false
 1. **接目标**：写清用户问题、范围外、验收口径；先只读审计现状（既有代码 + 交接件 + 门读数），不重复已落地项。
 2. **盘问澄清**：用 `grill-with-docs` / `grilling` 与用户多轮盘问，一轮问满一个 frontier，每问给推荐答案。意图没澄清完不出 spec。
 3. **起草 spec**：派生 `pbv-planE` 按 `to-spec` 起草 spec 草案，只收草案、不落盘；结论由本部门落定。
-4. **委托调研**：需要外部证据时，用 `orchestration send` 给 pane 名 `analysisM` 的经理发消息，委托对 `spec{seq}` 发起调研，写明要回答的问题与渠道优先级。**本部门不自己检索、不代替 analysisDpt 出证据**。
+4. **委托调研**：需要外部证据时，用 `orchestration send` 给 pane 名 `<项目名>-analysisM` 的经理发消息（现查，命中必须恰为 1 个），委托对 `spec{seq}` 发起调研，写明要回答的问题与渠道优先级。**本部门不自己检索、不代替 analysisDpt 出证据**。
 5. **固化 spec**：综合盘问结果与调研报告，用 `to-spec` 固化 spec 落 `docs/plan/spec/`，逐条给验收标准与判据（命令 + 预期 rc + 关键读数 + 负控）。**没有经用户批准、验收标准可机检的 spec 不派 buildM、不派 verifyM**；本部门是 `docs/plan/spec/` 的唯一写者。**不写 PRD**。
 6. **派构建**：按 `CONVENTIONS.md` 两步协议写 `docs/inbox/buildm/` + 门铃，交 spec{seq} 让 buildDpt 自己拆工单。工单必须含：spec 版本、判据清单、基点 SHA、范围外、回报格式。派前现查 handle。
 7. **核验产物**：只认 buildM 原始回执与产物（commit SHA / diff / 门 rc），不认转述；trust but verify，自己复跑只读检查。实施细节与 commit 归 buildDpt，本部门不改实现、不代 commit。

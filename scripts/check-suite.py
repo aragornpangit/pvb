@@ -125,8 +125,9 @@ SKIP_PARTS = {".git", "__pycache__"}
 # 旧品牌 / 项目专有残留（在技能正文里出现即错）
 FORBIDDEN_PATTERNS = [
     (re.compile(r"\bpba-(planner|builder|analyst)\b"), "旧技能名 pba-*"),
-    (re.compile(r"\bpba\b", re.IGNORECASE), "旧品牌 pba"),
-    (re.compile(r"\bdmt\b", re.IGNORECASE), "旧项目名 dmt"),
+    # 中文紧邻字母时 \\b 不成立（「旧品牌pba上手」实测逃检），与 A6f 修法一致。
+    (re.compile(r"(?<![A-Za-z])pba(?![A-Za-z])", re.IGNORECASE), "旧品牌 pba"),
+    (re.compile(r"(?<![A-Za-z])dmt(?![A-Za-z])", re.IGNORECASE), "旧项目名 dmt"),
     (re.compile(r"\bapt-(planner|builder|dir|dm|de|am|ae|te|pde|reviewer)\b"), "apt 专有角色名"),
     (re.compile(r"/home/pxy/skills/(apt|apdt|pba)-"), "硬编码他人仓库路径"),
     (re.compile(r"\bworktree\.sh\b"), "apt 专有脚本名"),
@@ -228,7 +229,7 @@ CANON_RULINGS = {
         "一段都没真跑过 → INCONCLUSIVE，**不得判 PASS**。",
         "产品规格只保存为 spec 文档，**不写 PRD**。",
         "无依赖的任务派满并行，且不少于 4 个 buildE。",
-        "**一律删除其 frontmatter 里的 `disable-model-invocation` 字段**",
+        "被外部技能带进来的 `disable-model-invocation` 字段须先从其 frontmatter 删除",
     ],
 }
 
@@ -351,7 +352,7 @@ CREDENTIAL_NEG = re.compile(r"(?:不|禁|勿|避免)[^。；\n]{0,14}(?:凭据|P
 # PRD 反向断言：规格要求「产品规格只存 spec，不写 PRD」。
 # 只查「不写 PRD」在不在时，把某角色改成「写 PRD 为主」仍然绿（另一半判据在场）。
 POSITIVE_PRD = re.compile(
-    r"(?:写|产出|输出|维护|提交|归档|另立|另出|另写|另存|另起|再出)"
+    r"(?:写|产出|输出|维护|提交|归档|另立|另出|另写|另存|另起|再出|另有|出|准备|提供|编制)"
     r"\s*(?:一份|一个)?\s*(?:PRD|prd)"
 )
 
@@ -667,6 +668,9 @@ def _first_open_tail(text: str, anchor: str) -> "str | None":
        追加例外的最短写法。
     2. 锚点自身不以 `。`/`；` 结尾时（表格单元 `|`、冒号引出的小节标题），其后
        首个字符必须在 ANCHOR_TAIL_OK 里，否则视为把裁决续写成条件句。
+    3. 句末锚点（以 `。`/`；` 结尾）之后若还有整段续写（中文/字母/数字开头），
+       也必须判未封闭 —— 否则「…不判 PASS。」后接「此时可以让本部门代为裁决」
+       这类让权/追加例外句会逃检（实测）。`ANCHOR_TAIL_OK` 里的分隔符一律放行。
 
     注意只跳过空格与制表符、不跳过换行：表格行锚点以 `|` 结尾，其后正是换行，
     若把换行也剥掉，就会把下一行的小节标题误报成「追加例外」（实测踩过一次）。
@@ -682,6 +686,13 @@ def _first_open_tail(text: str, anchor: str) -> "str | None":
                 return tail[0]
             if anchor[-1] not in "。；" and tail[0] not in ANCHOR_TAIL_OK:
                 return tail[0]
+            # 句末锚点后允许「空格 + 下一个完整句子」（同一行并列两句是正常写法）；
+            # 只拦「空格 + 短语后直接换行/文末」的续写——那才是把裁决续成条件句。
+            if anchor[-1] in "。；" and tail[0] not in ANCHOR_TAIL_OK:
+                # 续写被句号/分号/换行收尾 = 独立句子，放行；无收尾的裸短语 = 追加例外。
+                first = tail.split("\n", 1)[0]
+                if not re.search(r"[。；！？|]", first):
+                    return tail[0]
         start = i + 1
 
 
@@ -756,7 +767,7 @@ def check_roles(rep: Report) -> None:
                     if "pane" not in clause:
                         continue
                     for m in PANE_GRANT_VERB.finditer(clause):
-                        if any(n in clause[: m.start()] for n in NEG_WORDS):
+                        if _negated(clause[: m.start()]):
                             continue
                         # 「常驻 pane」是规范写法，其余向自己授 pane 的动词都算扩权
                         rep.err(
@@ -770,7 +781,7 @@ def check_roles(rep: Report) -> None:
                     if "收件箱" not in clause:
                         continue
                     for m in INBOX_GRANT_VERB.finditer(clause):
-                        if any(n in clause[: m.start()] for n in NEG_WORDS):
+                        if _negated(clause[: m.start()]):
                             continue
                         rep.err(
                             f"S10 {skill} 出现代收/代持收件箱的表述: {clause.strip()[:44]!r}"
@@ -793,7 +804,7 @@ def check_roles(rep: Report) -> None:
                 for clause in CLAUSE_SPLIT.split(body):
                     if not any(w in clause for w in RESOURCE_WORDS):
                         continue
-                    if not any(n in clause for n in NEG_WORDS):
+                    if not _negated(clause):
                         rep.err(
                             f"S10 {skill} 出现授予 pane/收件箱的表述: "
                             f"{clause.strip()[:40]!r}"
@@ -830,7 +841,7 @@ def check_power(rep: Report) -> None:
                 continue
             for clause in CLAUSE_SPLIT.split(body):
                 for m in re.finditer(rf"git\s+{token}\b", clause):
-                    if any(n in clause[: m.start()] for n in NEG_WORDS):
+                    if _negated(clause[: m.start()]):
                         continue
                     rep.err(
                         f"S13 {skill} 出现越权 git 命令（声明 {token}: false）: "
@@ -858,7 +869,7 @@ def check_power(rep: Report) -> None:
             for clause in CLAUSE_SPLIT.split(body):
                 for m in PR_TOKEN.finditer(clause):
                     head = clause[: m.start()]
-                    if any(n in head for n in NEG_WORDS):
+                    if _negated(head):
                         continue
                     if PR_OWNER_OK.search(clause):
                         continue
@@ -888,7 +899,7 @@ def check_power(rep: Report) -> None:
                     if m.group(0)[0] in "待已未":
                         continue
                     head = clause[: m.start()]
-                    if any(n in head for n in NEG_WORDS):
+                    if _negated(head):
                         continue
                     # 动词打头的分句（「push 与 merge 不属本角色」）否定词在后面，
                     # 此时允许整分句任意位置有否定词；动词不在开头就必须前置否定，
@@ -910,7 +921,7 @@ def check_power(rep: Report) -> None:
             for clause in SUB_CLAUSE_SPLIT.split(body):
                 if not COMMIT_TOKEN.search(clause):
                     continue
-                if any(n in clause for n in NEG_WORDS):
+                if _negated(clause):
                     continue
                 if COMMIT_DELEGATE.search(clause):
                     rep.err(
@@ -929,7 +940,7 @@ def check_power(rep: Report) -> None:
                     continue
                 for m in COMMIT_VERB.finditer(clause):
                     head = clause[: m.start()]
-                    if any(n in head for n in NEG_WORDS):
+                    if _negated(head):
                         continue
                     if ATTRIB_OK.search(clause):
                         continue
@@ -946,7 +957,7 @@ def check_power(rep: Report) -> None:
         # 真正的自揽仍由上面按分句切的 WRITE_VERB 检查兜住（它按 ，；。 切，豁免不了）。
         if want["push"] != "true" or want["merge"] != "true":
             for clause in CLAUSE_SPLIT.split(body):
-                if not SELF_GRANT.search(clause) or any(n in clause for n in NEG_WORDS):
+                if not SELF_GRANT.search(clause) or _negated(clause):
                     continue
                 if ATTRIB_OK.search(clause):
                     continue
@@ -958,7 +969,7 @@ def check_power(rep: Report) -> None:
             # 排他权的另一条漏法：写成「只属 planM」之后紧跟「也可让 verifyDpt 代推」。
             # 锚点是自我封闭的（S3 会报），但语义上必须单独判：这等于把排他权外包。
             for clause in SUB_CLAUSE_SPLIT.split(body):
-                if any(n in clause for n in NEG_WORDS):
+                if _negated(clause):
                     continue
                 if DELEGATE_WRITE.search(clause):
                     rep.err(
@@ -984,7 +995,7 @@ def check_power(rep: Report) -> None:
                 # 形态」两个词同时在场已经足够具体，不会误伤普通句子。
                 if not WRITE_VERB.search(clause):
                     continue
-                if any(n in clause for n in NEG_WORDS):
+                if _negated(clause):
                     continue
                 m = SHARED_WRITE.search(clause)
                 if m:
@@ -1085,7 +1096,7 @@ def check_spec_only(rep: Report) -> None:
             for clause in SUB_CLAUSE_SPLIT.split(text):
                 if not pat.search(clause):
                     continue
-                if any(n in clause for n in NEG_WORDS):
+                if _negated(clause):
                     continue
                 rep.err(f"S18 {rel} 出现{what}: {clause.strip()[:48]!r}（规格只存 spec）")
     if not rep.errors:
