@@ -1,0 +1,19 @@
+# PVB 套件门禁：零第三方依赖，只要 python3。
+# 该 GitLab 实例没有 docker runner，用 shell executor；本流水线不声明 image、不 apt-get。
+
+stages:
+  - check
+
+variables:
+  PYTHONDONTWRITEBYTECODE: "1"
+
+suite-check:
+  stage: check
+  script:
+    - python3 --version
+    - python3 scripts/check-suite.py
+    - python3 scripts/gen-harness-agents.py --check
+    - python3 scripts/run-negative.py
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH

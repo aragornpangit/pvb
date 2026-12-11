@@ -1,0 +1,20 @@
+name: suite-check
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: 结构机检 / 生成物一致 / 负控回归
+        run: |
+          python3 scripts/check-suite.py
+          python3 scripts/gen-harness-agents.py --check
+          python3 scripts/run-negative.py
