@@ -58,6 +58,42 @@ python3 scripts/gen-harness-agents.py --check   # 只比对
 
 差异文档里的「实测版本」随 CLI 升级而漂移：S21 把矩阵 `source` 的版本锚进文档，改版本必须两处同步。最近一次实测（2026-12-11）：claude 2.1.345 / codex 0.177.1 / pi 1.9.1 / opencode 2.5.1。
 
+## npx skills 发现/试用（三家 harness；生产安装请用下一节软链法）
+
+> **⚠️ 只用于发现与试用，不要拿它做生产安装。** `skills@1.10.1` 会把技能目录名
+> **小写化**：`pvb-planM` → `pvb-planm`，而 `SKILL.md` 里的 `name:` 仍是 `pvb-planM`。
+> 按名调用 `pvb-planM` 时找不到同名目录，`harness/agents/*/pvb-planM.md` 子代理定义也
+> 加载不到技能，**安装后按名即断**。planner 与 builder 各自在临时 HOME 实测确认。
+> 需要真正可用的安装，直接用下一节「装到本机（软链，不拷贝）」。
+
+`skills@1.10.1` 可列出/拉取本仓技能（2026-12-12 实测 `-l` 列出 9 个 `pvb-*`）：
+
+```bash
+npx skills@1.10.1 add aragornpangit/pvb -l        # 只列，列出 9 个 pvb-* 技能
+
+# 三选一下载到临时 HOME 试用——agent 键是 claude-code，不是 claudecode
+TMPHOME=$(mktemp -d)
+HOME=$TMPHOME npx skills@1.10.1 add /home/pxy/skills/pbv -a claude-code -y
+HOME=$TMPHOME npx skills@1.10.1 add /home/pxy/skills/pbv -a opencode    -y
+HOME=$TMPHOME npx skills@1.10.1 add /home/pxy/skills/pbv -a pi          -y
+```
+
+**注意本地仓库路径仍是 `/home/pxy/skills/pbv`（目录名没改名），远端才是 `aragornpangit/pvb`。**
+本地路径写错会报 `SKILLS_LOCAL_PATH_NOT_FOUND`（2026-12-12 实测）。
+
+这条命令还有两个限制：
+
+1. **只装 9 份 `SKILL.md`，不装 15 个 agent 子代理定义**，也不改外部技能。缺了子代理定义时，经理派活只能靠模型临场猜。
+2. **`-y --dry-run` 仍会真的写盘**，别拿 `--dry-run` 当安全检查；试用请像上面那样用临时 `HOME`。实测输出（临时 HOME 下装 9 个，全部小写化）：
+
+```
+✓ pvb-planM (copied) → ~/.agents/skills/pvb-planm
+✓ pvb-buildE (copied) → ~/.agents/skills/pvb-builde
+... 共 9 个，全部由 pvb-<Role> 小写成 pvb-<role>
+```
+
+如果一定要用 npx 装出的目录，必须逐个把小写目录 `mv` 回原名（`pvb-planm` → `pvb-planM` 等 9 个），并在 `~/.claude/skills`、`~/.config/opencode/skills` 也做同样处理；这一步做完实质上就是手工重建软链方案，不如直接用下一节。`npx skills` 装的是**拷贝**不是软链，本地改技能不会自动生效。
+
 ## 装到本机（软链，不拷贝）
 
 ```bash
@@ -95,7 +131,18 @@ for s in $AGENTS; do
 done
 ```
 
-引用而不 vendored 的外部技能（`grill-with-docs` / `grilling` / `to-spec` / `to-tickets` / `implement-spec` / `implement` / `tdd` / `code-review` / `pr`）须另装。2026-12-11 本机实测：`pr` 全盘未安装；`implement-spec` 只在 `~/.claude/skills` 有，`~/.agents/skills` 与 `~/.codebuddy/skills` 都没有 —— 即 codex / pi / opencode / codebuddy 上 buildM 的 `implement-spec` 必然缺失，按 `[SKILL_UNAVAILABLE]` 口径改用直读其 `SKILL.md`。**引用它们时务必删除其 frontmatter 的 `disable-model-invocation` 字段**——该字段让技能只能人工 `/` 调起，子代理派生时调不到，工作流会静默退化成 agent 自己猜；本仓**技能与根级文档**出现该字段即被 S19 判 FAIL（`scripts/` 与 `harness/` 不在 S19 扫描范围）。
+引用而不 vendored 的外部技能（`grill-with-docs` / `grilling` / `to-spec` / `to-tickets` / `implement-spec` / `implement` / `tdd` / `code-review` / `pr`）须另装。也可以用同款 npx 方式批量拉（按实际需要挑技能）：
+
+```bash
+npx skills@1.10.1 add mattpocock/skills -g -a claude-code \
+  -s 'grilling,grill-with-docs,to-spec,to-tickets,implement,implement-spec,code-review,tdd' -y
+```
+
+`-s` 是 glob，支持逗号分隔；三家 `<agent>` 键同样是 `claude-code` / `opencode` / `pi`（不是 `claudecode`）。**小写化坑对外部技能同样存在**：装到 `~/.agents/skills` 的技能目录名会被小写，先逐个核对落盘目录名与 `EXT_SKILLS`（`scripts/harness_matrix.py`）里的引用名一致，不一致就按名调用会失败——这是一条需要在你的环境里确认的检查，不是装完就能用。
+
+装完**务必逐个检查落盘技能的 frontmatter**：`skills` 不会替你删 `disable-model-invocation`，带这个字段的技能只能人工 `/` 调起，子代理派生时调不到。删除后再用。
+
+2026-12-11 本机实测：`pr` 全盘未安装；`implement-spec` 只在 `~/.claude/skills` 有，`~/.agents/skills` 与 `~/.codebuddy/skills` 都没有 —— 即 codex / pi / opencode / codebuddy 上 buildM 的 `implement-spec` 必然缺失，按 `[SKILL_UNAVAILABLE]` 口径改用直读其 `SKILL.md`。**引用它们时务必删除其 frontmatter 的 `disable-model-invocation` 字段**——该字段让技能只能人工 `/` 调起，子代理派生时调不到，工作流会静默退化成 agent 自己猜；本仓**技能与根级文档**出现该字段即被 S19 判 FAIL（`scripts/` 与 `harness/` 不在 S19 扫描范围）。
 
 ## 落地到被服务项目
 
