@@ -6,7 +6,7 @@
 
 - 发现根：`~/.agents/skills`（用户级）、`~/.pi/agent/skills`（用户级）、`.agents/skills`（项目级，需项目信任）、`.pi/skills`。本套件只铺 **`~/.agents/skills`**：pi 会同时扫 `~/.agents/skills` 与 `~/.pi/agent/skills`，同名技能两处各放一份就是重复登记（取首个并告警）。
 - 调用：模型自动读 `SKILL.md`；人工显式调用 **`/skill:<name>`**（可追加参数当作用户请求）。`--disable-slash-commands` 与 `--no-skills` / `-ns` 可整段关掉技能面。
-- 核对通道：`pi -p "reply OK" --mode json`，system 段里形如 `<skill><name>pvb-planM</name><location>…/SKILL.md</location></skill>` 即已进注入清单。
+- 核对通道：`pi -p "reply OK" --mode json`，system 段里形如 `<skill><name>pvb-planm</name><location>…/SKILL.md</location></skill>` 即已进注入清单。
 
 ## 子代理
 
@@ -16,7 +16,7 @@
 ```bash
 cd "$(git rev-parse --show-toplevel)"   # 套件根，挪位置不用改脚本
 mkdir -p ~/.pi/agent/agents
-for s in planE buildE verifyE deployE analysisE; do
+for s in plane builde verifye deploye analysise; do
   ln -sfn "$PWD/harness/agents/pi/pvb-$s.md" ~/.pi/agent/agents/pvb-$s.md
 done
 ```
@@ -26,7 +26,7 @@ done
 
 ## 已知坑
 
-- **命令级 deny 表达不了**：`excludeTools` 只按工具名过滤，做不到「禁同一个 bash 里的 `git push`」。所以「buildE 可 commit、不可 push」在 pi 侧只能靠技能正文 + 回报核对，工具层拦不住。
+- **命令级 deny 表达不了**：`excludeTools` 只按工具名过滤，做不到「禁同一个 bash 里的 `git push`」。所以「builde 可 commit、不可 push」在 pi 侧只能靠技能正文 + 回报核对，工具层拦不住。
 - 带 `disable-model-invocation: true` 的技能会在 `buildSkillInjection` 阶段被硬过滤，即使写进 `skills:` 白名单也不注入。
 - 项目级 `.agents/skills` / `.pi/agents` 要先信任项目才会被扫；未信任时表现为「文件在、prompt 里没有」。
 - agent 文件写成 symlink 时，`pi --agent-dir` 换根后仍按链接目标读取；换机器只搬仓不搬链接不会报错，只是角色不存在。

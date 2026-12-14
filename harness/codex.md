@@ -5,7 +5,7 @@
 ## 技能
 
 - 发现根：`~/.agents/skills`（用户级）、`~/.codex/skills`（用户级，含 `.system` 内置）、`.agents/skills`（项目级）。本套件只铺 **`~/.agents/skills`**；`~/.codex/skills` 与它同扫，同一技能放两处会重复登记，不要各放实体。
-- 调用：**没有 `/` 补全**。技能以清单形式进 prompt（段标题 `### Available skills`，条目形如 `- pvb-planM: <description> (file: r0/pvb-planM/SKILL.md)`），模型按需自行读 `SKILL.md`。
+- 调用：**没有 `/` 补全**。技能以清单形式进 prompt（段标题 `### Available skills`，条目形如 `- pvb-planm: <description> (file: r0/pvb-planm/SKILL.md)`），模型按需自行读 `SKILL.md`。
 - 核对通道：`codex debug prompt-input` 直接打印注入后的 prompt，可确认某个技能到底进没进清单 —— 这是 codex 侧唯一可靠的「装好了没」判据，比看目录存在与否强。
 
 ## 子代理

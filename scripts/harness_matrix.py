@@ -76,53 +76,54 @@ HARNESS_ORDER = ("claudecode", "codex", "pi", "opencode")
 # 只有子代理需要 agent 定义文件。四个经理是常驻 pane 角色（pane 归 runtime，
 # 与 harness 正交），给它们生成 agent 文件等于把「一 pane 一身份」拆成两处身份。
 AGENT_ROLES = {
-    "planE": {
+    "plane": {
         "desc": "规划设计部门的规划工程师，按 to-spec 起草 spec 草案，只回报不落盘",
-        "manager": "planM",
+        "manager": "planm",
         "writes_files": False,
     },
-    "buildE": {
+    "builde": {
         "desc": "构建实现部门的构建工程师，按工单实施、先红后绿、由本人落 git commit",
-        "manager": "buildM",
+        "manager": "buildm",
         "writes_files": True,
     },
-    "verifyE": {
+    "verifye": {
         "desc": "验收发布部门的验证工程师，跑 coding standard 与 acc 逐条判定并给读数",
-        "manager": "verifyM",
+        "manager": "verifym",
         "writes_files": False,
     },
-    "deployE": {
+    "deploye": {
         "desc": "验收发布部门的部署工程师，用 pr 技能提合并请求并跑 CI/CD，不 merge 不 push",
-        "manager": "verifyM",
+        "manager": "verifym",
         "writes_files": False,
     },
-    "analysisE": {
-        "desc": "调研分析部门的调研工程师，单渠道取证并只向 analysisM 回报",
-        "manager": "analysisM",
+    "analysise": {
+        "desc": "调研分析部门的调研工程师，单渠道取证并只向 analysism 回报",
+        "manager": "analysism",
         "writes_files": False,
     },
 }
 
-AGENT_ROLE_ORDER = ("planE", "buildE", "verifyE", "deployE", "analysisE")
+AGENT_ROLE_ORDER = ("plane", "builde", "verifye", "deploye", "analysise")
 
 # 逐角色的外部技能白名单（单一来源）。S20 用它查「技能点名在不在工作流里」，
 # pi 的 agent 文件用它生成 `skills:` —— 同一个表，避免两处各写一份。
-# 空元组 = 该角色不承担需要外部技能的动作（verifyE / analysisE）。
+# 空元组 = 该角色不承担需要外部技能的动作（verifye / analysise）。
 EXT_SKILLS = {
-    "planM": ("grill-with-docs", "grilling", "to-spec"),
-    "planE": ("to-spec",),
-    "buildM": ("to-tickets", "implement-spec"),
-    "buildE": ("implement", "tdd", "code-review"),
-    "verifyM": ("code-review",),
-    "verifyE": (),
-    "deployE": ("pr",),
-    "analysisM": ("Brave Search",),
-    "analysisE": (),
+    "planm": ("grill-with-docs", "grilling", "to-spec"),
+    "plane": ("to-spec",),
+    "buildm": ("to-tickets", "implement-spec"),
+    "builde": ("implement", "tdd", "code-review"),
+    "verifym": ("code-review",),
+    "verifye": (),
+    "deploye": ("pr",),
+    "analysism": ("Brave Search",),
+    "analysise": (),
 }
 
-# 生成物目录：`harness/agents/<harness>/pvb-<role>.md`。文件名带角色原名（含大写 M/E），
-# 与技能名一致 —— 认不出对应技能的定义文件等于多一份身份来源。S5 对这批文件名
-# 开一个精确例外（只认这个目录 + 这个角色集），不把大写放行到全树。
+# 生成物目录：`harness/agents/<harness>/pvb-<role>.md`。文件名带角色原名，与技能名
+# 逐字一致（角色名一律小写：`pvb-plane` / `pvb-buildm`…）—— 认不出对应技能的定义文件
+# 等于多一份身份来源。大小写不再需要例外：文件名走 S5 的通用小写规则，
+# 「这个目录里该有哪几个角色」由 S22 判（kind=prompt 的 codex 出现这种文件即判多余）。
 AGENT_DIR_PREFIX = "harness/agents"
 
 

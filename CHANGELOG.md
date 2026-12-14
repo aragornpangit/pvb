@@ -10,6 +10,37 @@
 `SKILL_VERSIONS`；任何升版都必须同时改那张表，否则 S1 判 FAIL —— 版本漂移必须在
 diff 里显形。
 
+## 5.0.0 — 2026-12-14
+
+角色名全部小写化（**breaking**，需重装）。仅改名字，不改角色编制、权力划分、
+产物链形状；S1–S22、`ROLES`/`RIGHTS`/`EXT_SKILLS` 的角色集与 77 组负控的**含义**均不变。
+
+- **九个技能目录与 `name:` 全小写**：`pvb-planM` → `pvb-planm`、`pvb-planE` → `pvb-plane`、
+  `pvb-buildM` → `pvb-buildm`、`pvb-buildE` → `pvb-builde`、`pvb-verifyM` → `pvb-verifym`、
+  `pvb-verifyE` → `pvb-verifye`、`pvb-deployE` → `pvb-deploye`、`pvb-analysisM` → `pvb-analysism`、
+  `pvb-analysisE` → `pvb-analysise`。15 个子代理定义生成物（`harness/agents/<harness>/pvb-<role>.md`）
+  随 `harness_matrix.AGENT_ROLE_ORDER` 一起小写，由 `gen-harness-agents.py --write` 重新落盘。
+- **脚本与负控同步**：`check-suite.py` 的 `DEPARTMENTS` / `RIGHTS` / `SKILL_VERSIONS` /
+  `NEG_CONTROL_ROLES` / `NEG_CONTROL_ANCHORS` / `CANON_RULINGS` 键、`harness_matrix.py` 的
+  `AGENT_ROLES` / `EXT_SKILLS` 键、`run-negative.py` 的 77 组 old/new 串与夹具路径，
+  全部改为小写角色名。
+- **S5 少一个例外**：角色名不再含大写，`_is_generated_agent()` 随之删除，
+  `filename_ok()` 只剩「固定名 + 时间戳 `T`」两处例外；角色集越界仍由 S22 判。
+  `CONVENTIONS.md`「文件名」节同步改成两例外。
+- **九份 `SKILL.md` 与 `SKILL_VERSIONS` 同步升 5.0.0**（S1 会校验一致性）。
+- **装到本机需重装**：旧的大小写混写软链不会自动跟随。按 README「装到本机」节重跑
+  `SKILLS=` / `AGENTS=` 两段（`~/.agents/skills`、四个 harness 的 `skills/` 落点，
+  以及 `~/.claude/agents` / `~/.pi/agent/agents` / `~/.config/opencode/agents` 三处子代理定义）；
+  旧名软链不删会造成同一技能两份登记。未重装时按 `[SKILL_UNAVAILABLE]` 口径直读 `SKILL.md`。
+- **`npx skills` 的小写化冲突消失**：4.0.x 的告警「安装器把目录名小写后与 `name:` 不符」不再成立；
+  但 npx 仍是**拷贝**且只装 9 份 `SKILL.md`（不装 15 个子代理定义），生产安装继续走软链。
+  外部技能（`grill-with-docs` 等）的小写化核对仍是必要动作。
+- 本条之前的版本条目保留历史原貌（含当时的大小写混写角色名），不随改名回改。
+
+## 4.0.1 — 2026-12-14
+
+- `pvb-verifym` 新增**发现问题主动上报**纪律：测试/验证发现的问题不等收敛或用户追问，及时经 `orca orchestration send` 通知 planm，消息必须含具体问题描述（命令/rc/读数）、问题位置、原因、建议解决方案；落盘 inbox 与门铃同时做。同步更新 `CANON_RULINGS` 锚点与 `SKILL_VERSIONS`（verifym 4.0.1）。
+
 ## 4.0.0 — 2026-12-11
 
 项目改名 PVB，组织从「四部门」改说成「两块」；角色编制、四权分立语义、
@@ -32,7 +63,7 @@ S1–S22 编号、77 组负控与所有口径锚点的**含义**均不变，只�
 
 文档矛盾清理与机检逃逸加固，幂等改动（角色编制、口径、版本表不变）：
 
-- **文档矛盾**：planM 委托调研的收件人从裸 `analysisM` 改为 `<项目名>-analysisM`（原写法 pane 命中为 0，委托会静默丢件）；契约四权分立句把「verifyE 判 PASS/FAIL」改为 verifyE 出读数、verifyM 据读数判定（原写法与 verifyE「不判 PASS」边界冲突）；analysisM 的「只读」限定为对他人产物只读（它本就是 `docs/analysis/` 唯一写者）；deployE 的证据落点明确为 `docs/verify/`；契约的 `disable-model-invocation` 规则区分「外部技能文件须删字段」与「本仓不得写成键（S19）」；CHANGELOG 删掉无来源的 f157 引用。
+- **文档矛盾**：planm 委托调研的收件人从裸 `analysism` 改为 `<项目名>-analysism`（原写法 pane 命中为 0，委托会静默丢件）；契约四权分立句把「verifye 判 PASS/FAIL」改为 verifye 出读数、verifym 据读数判定（原写法与 verifye「不判 PASS」边界冲突）；analysism 的「只读」限定为对他人产物只读（它本就是 `docs/analysis/` 唯一写者）；deploye 的证据落点明确为 `docs/verify/`；契约的 `disable-model-invocation` 规则区分「外部技能文件须删字段」与「本仓不得写成键（S19）」；CHANGELOG 删掉无来源的 f157 引用。
 - **机检逃逸加固**（均配负控）：S13 的否定判定改走 `_negated()`，堵住「无碍，合并由本角色执行」这类假否定词绕过；S18 的 `POSITIVE_PRD` 补「另有/出/准备/提供/编制」，堵住「另有 PRD 供参考」；S3 锚点自我封闭补句后续写判定，堵住「…不判 PASS。」后接「此时可以让本部门代为裁决」；S6 的 `\bpba\b` / `\bdmt\b` 改 lookaround，堵住中文紧邻字母时 ASCII 词边界不成立。
 - 负控 73 组 → **77 组**（新增 S3 锚点续写、S6 中文紧贴 pba、S13 假否定词、S18 另有 PRD 各一条），README 与 pre-commit 注释同步。
 
@@ -57,7 +88,7 @@ S1–S22 编号、77 组负控与所有口径锚点的**含义**均不变，只�
 
 - **死代码**：`check-suite.py` 的 `SELF_REF`（定义后从未引用）、`Report.warn()` 与 `--strict`（`warn()` 从未被调用，该开关是空功能）、`NON_SKILL_DIRS` 里不存在的 `tests`、`harness_matrix._common_body()` 未使用的 `harness` 形参，全部删除。
 - **单一来源**：外部技能绑定表从两份（`check-suite.REQUIRED_EXT_SKILLS` + `harness_matrix.EXT_SKILLS`）并成一份，S20 改读 `harness_matrix.EXT_SKILLS`；原注释称 S20 用它、实际没用，已一并纠正。
-- **文档矛盾**：README「verifyE 判 PASS」改 verifyM（与 `pvb-verifyE` 边界冲突）；契约 `acc{MM}` 改 `acc{M}`；`paneName=analysisM`（带项目前缀）改为 `<项目名>-analysisM`（原写法自相矛盾，锚点同步）；「例外只有三类」补齐 `CHANGELOG.md` 与生成物角色名两类实际例外；删掉无人使用的 `researchReport` / `analysisReport` 术语规则；README 把「四家只铺一处」与五家软链落点的冲突写清（`.codebuddy` / `.hermes` 未实测、不进矩阵）；S19 扫描范围表述改为「技能与根级文档」（`scripts/` 与 `harness/` 不在扫描范围）。
+- **文档矛盾**：README「verifye 判 PASS」改 verifym（与 `pvb-verifye` 边界冲突）；契约 `acc{MM}` 改 `acc{M}`；`paneName=analysism`（带项目前缀）改为 `<项目名>-analysism`（原写法自相矛盾，锚点同步）；「例外只有三类」补齐 `CHANGELOG.md` 与生成物角色名两类实际例外；删掉无人使用的 `researchReport` / `analysisReport` 术语规则；README 把「四家只铺一处」与五家软链落点的冲突写清（`.codebuddy` / `.hermes` 未实测、不进矩阵）；S19 扫描范围表述改为「技能与根级文档」（`scripts/` 与 `harness/` 不在扫描范围）。
 - **过期事实**：`implement-spec` 只在 `~/.claude/skills` 有、`pr` 全盘未装，写进 README 的 `[SKILL_UNAVAILABLE]` 提示；三份 harness 文档的装法去掉硬编码 `/home/pxy/skills/pvb`，改 `git rev-parse --show-toplevel`。
 
 ## 3.0.0 — 2026-12-10
@@ -67,11 +98,11 @@ S1–S22 编号、77 组负控与所有口径锚点的**含义**均不变，只�
 
 ### 编制
 
-- 四部门：`planDpt`（planM / planE）、`buildDpt`（buildM / buildE）、
-  `verifyDpt`（verifyM / verifyE / deployE）、`analysisDpt`（analysisM / analysisE）。
+- 四部门：`planDpt`（planm / plane）、`buildDpt`（buildm / builde）、
+  `verifyDpt`（verifym / verifye / deploye）、`analysisDpt`（analysism / analysise）。
 - 四权分立：实现与 commit 权（buildDpt）≠ 验证权（verifyDpt）≠ 推送与合流权
   （planDpt）≠ 调研与审计权（analysisDpt）。
-- 新增 `pvb-deployE`：PR 提交、testcase / CI / CD 执行归它，但**不 push、不 merge、
+- 新增 `pvb-deploye`：PR 提交、testcase / CI / CD 执行归它，但**不 push、不 merge、
   不发布**。此前「发布」既无归属也无禁令，实际是谁都能做。
 - 经理仍是常驻 pane，子代理无 pane。
 
@@ -79,11 +110,11 @@ S1–S22 编号、77 组负控与所有口径锚点的**含义**均不变，只�
 
 - frontmatter 声明键从四键扩成 **五键** `pane / push / merge / commit / pr`，
   `pr` 单列出来盯住「提 PR 不是合流」这条缝。
-- 产物链改为单向 spec 驱动：grill → planE 起草（不落盘）→ 委托 analysisDpt 调研 →
-  planM 固化 `spec{seq}`（含 `{seq}.acc{M}`）→ buildM `to-tickets` → buildE 并行实施
-  → planM 先推票分支 → verifyDpt 验收 + deployE 跑流水线 → PASS 后 planM 合流。
+- 产物链改为单向 spec 驱动：grill → plane 起草（不落盘）→ 委托 analysisDpt 调研 →
+  planm 固化 `spec{seq}`（含 `{seq}.acc{M}`）→ buildm `to-tickets` → builde 并行实施
+  → planm 先推票分支 → verifyDpt 验收 + deploye 跑流水线 → PASS 后 planm 合流。
 - **不写 PRD**：产品规格只存 spec 文档。新增 S18 机检。
-- 无依赖工单派满并行且不少于 4 个 buildE，写进契约与 planM / buildM 两处锚点。
+- 无依赖工单派满并行且不少于 4 个 builde，写进契约与 planm / buildm 两处锚点。
 - 目录改为 `docs/plan/spec`、`docs/build`、`docs/verify`、`docs/analysis`、
   `docs/handoff`、`docs/inbox/<role>`。
 - 保留字改为 `acc / analysisreport / ticket / vrf / bld`。
@@ -98,17 +129,17 @@ S1–S22 编号、77 组负控与所有口径锚点的**含义**均不变，只�
 - **S19 技能调用字段**：任何文件不得把 `disable-model-invocation` 写成 frontmatter
   键 —— 该字段让被引用技能只能人工 `/` 调起，子代理派生时调不到，工作流会静默
   退化。判「键行」而不是「字段名出现」，文档才能直呼其名地讲这条规则。
-- **S20 必用技能**：七个角色各自必须点名各自负责的外部技能（planM 的
-  `grill-with-docs` / `grilling` / `to-spec`、buildM 的 `to-tickets` /
-  `implement-spec`、buildE 的 `implement` / `tdd` / `code-review` 等）。只查
+- **S20 必用技能**：七个角色各自必须点名各自负责的外部技能（planm 的
+  `grill-with-docs` / `grilling` / `to-spec`、buildm 的 `to-tickets` /
+  `implement-spec`、builde 的 `implement` / `tdd` / `code-review` 等）。只查
   「## 工作流」节：description 里通常也写着技能名，删步骤里的点名时按全文查会漏。
 
 同时修掉三处实测逃逸：
 
-- `WRITE_VERB` 排除「合并请求」（deployE 提 PR 被误判成自揽合流权）。
+- `WRITE_VERB` 排除「合并请求」（deploye 提 PR 被误判成自揽合流权）。
 - 经理侧 pane / 收件箱检查从白名单改成「占有动词 + 自指」合取，合法描述句不再
   大面积误报，而「本经理持有两个 pane」「收件箱由本经理统一代收」仍被抓住。
-- S13 自指扩权检查放行「…归 planM」的正名句，自揽仍由按分句切的写动词检查兜住。
+- S13 自指扩权检查放行「…归 planm」的正名句，自揽仍由按分句切的写动词检查兜住。
 
 ### 负控（`scripts/run-negative.py`）
 
