@@ -52,10 +52,10 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     ),
     (
         "S1",
-        "版本静默漂移：verifye 5.2.0 → 5.2.1（semver 仍合法）",
+        "版本静默漂移：verifye 5.3.0 → 5.3.1（semver 仍合法）",
         "pvb-verifye/SKILL.md",
-        "version: 5.2.0",
-        "version: 5.2.1",
+        "version: 5.3.0",
+        "version: 5.3.1",
     ),
     (
         "S1",
@@ -358,7 +358,7 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "S10",
         "经理自称 subagent",
         "pvb-planm/SKILL.md",
-        "本经理是**常驻 Herdr agent** 角色",
+        "本经理是**常驻 runtime agent**：",
         "本经理是 subagent，",
     ),
     # ---- S11 部门归属与收件箱名 ----
@@ -376,13 +376,20 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "docs/inbox/buildm/",
         "docs/inbox/someone/",
     ),
-    # ---- S12 经理 Herdr agent 声明 ----
+    # ---- S12 经理 runtime 声明 ----
     (
         "S12",
-        "经理漏写 Herdr agent 命名格式",
+        "经理漏写 runtime 命名格式",
         "pvb-planm/SKILL.md",
         "<项目名>-planm",
         "planm",
+    ),
+    (
+        "S12",
+        "经理漏写 Orca terminal handle 寻址",
+        "pvb-planm/SKILL.md",
+        "Orca 下以 terminal handle 寻址并保持同名 pane/title",
+        "Orca 下随意寻址",
     ),
     # ---- S13 权属 ----
     (
@@ -464,7 +471,7 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "S14",
         "README 的变异条数失真",
         "README.md",
-        "负控回归：82 组变异",
+        "负控回归：86 组变异",
         "负控回归：23 组变异",
     ),
     # ---- S15 保留字 ----
@@ -599,6 +606,27 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "pvb-builde/SKILL.md",
         "按 `implement` 实施，其中 `tdd` 先写失败测试确认红",
         "直接改实现，先写失败测试确认红",
+    ),
+    (
+        "S20",
+        "analysise 工作流删掉 research 点名",
+        "pvb-analysise/SKILL.md",
+        "按 `research` 技能只查一手来源",
+        "自行检索",
+    ),
+    (
+        "S20",
+        "verifye 工作流删掉 code-review 点名",
+        "pvb-verifye/SKILL.md",
+        "按 `code-review` 两轴检查",
+        "普通复核",
+    ),
+    (
+        "S20",
+        "verifym 被错绑 code-review",
+        "scripts/harness-matrix.py",
+        '"verifym": (),',
+        '"verifym": ("code-review",),',
     ),
     # ---- S19 被引用技能的调用字段 ----
     (
@@ -759,11 +787,11 @@ def check_broken_selflock() -> list[str]:
 
     `broken`（变异没落到树上 = 这条判据根本没被验证）曾经只打印、不参与退出码：
     一次改 CONVENTIONS 组织表加列后，S9 变异的 old 串失配，输出里写着「负控自身失效」
-    却仍打印「82/82 全部被抓住」并 rc=0 —— 与本项目「空门给绿」的历史事故同源。
+    却仍打印「86/86 全部被抓住」并 rc=0 —— 与本项目「空门给绿」的历史事故同源。
 
     光靠「人看见那行警告」不可靠，所以这里把负控**自己**当被测对象：在子进程里
     把 MUTATIONS 换成一条 old 串必然失配的变异，跑真实的 main()，断言 rc=1。
-    探针只改子进程内存里的 MUTATIONS，不碰磁盘、不影响 82 组与 S14 计数。
+    探针只改子进程内存里的 MUTATIONS，不碰磁盘、不影响 86 组与 S14 计数。
     """
     code = textwrap.dedent(
         """
@@ -787,7 +815,7 @@ def check_broken_selflock() -> list[str]:
         return []
     return [
         f"变异 old 串失配时负控仍返回 rc={p.returncode}（应为 1）——"
-        "「变异没落到树上」会被当成全绿，负控对 82 组判据的结论不可信"
+        "「变异没落到树上」会被当成全绿，负控对 86 组判据的结论不可信"
     ]
 
 
@@ -861,7 +889,7 @@ def main() -> int:
                 print(f"  - {b}")
         # broken 必须让整条命令变红：变异没落到树上 = 这条判据根本没被验证，
         # 与「逃逸」等价（同一类假绿）。只打印不返错时，一条 old 串失配就会被
-        # 「82/82 全部被抓住」的结论盖过去 —— 那正是这套负控要防的空门给绿。
+        # 「86/86 全部被抓住」的结论盖过去 —— 那正是这套负控要防的空门给绿。
         if escaped or broken:
             print(
                 f"结论：FAIL —— 逃逸 {len(escaped)} 组、负控自身失效 {len(broken)} 组，"

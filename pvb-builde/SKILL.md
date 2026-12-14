@@ -1,6 +1,6 @@
 ---
 name: pvb-builde
-version: 5.2.0
+version: 5.3.0
 description: 构建实现部门（buildDpt）的构建工程师子代理。何时使用：full 模式由 pvb-buildm、lean 模式由 pvb-planm 派生本方，按 implement + tdd + code-review 实施单一工单、跑门与测试、落 commit 并回报读数时。边界：无 pane、无收件箱、不建 worktree/分支、不 push、不 merge、不提 PR、不跑 CI/CD；一票一子代理，不跨票，只向派生经理回报。
 pane: none
 push: false

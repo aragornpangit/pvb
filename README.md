@@ -1,6 +1,6 @@
 # PVB —— P&V 与 Builder 两块协作套件
 
-主运行时是 **Herdr**，主要 harness 是 **Codex / Pi / OpenCode**；Orca IDE 只作为次要兼容目标。身份、寻址和通信见 `herdr.md`。
+主运行时是 **Herdr**，次运行时是 **Orca**；主要 harness 是 **Codex / Pi / OpenCode**。身份、寻址和通信见 `herdr.md` 与 `orca.md`。
 
 四个经理是常驻 Herdr agent，各占一个 pane；五个子代理无 pane。组织分两块：**P&V**（定义需求 / 规划 / 验收）与 **Builder**（构建实施）；每项权力归一个部门，谁都不能自己判自己。
 
@@ -144,11 +144,20 @@ for s in $AGENTS; do
 done
 ```
 
-引用而不 vendored 的外部技能（`grill-with-docs` / `grilling` / `to-spec` / `to-tickets` / `implement-spec` / `implement` / `tdd` / `code-review` / `pr`）须另装。也可以用同款 npx 方式批量拉（按实际需要挑技能）：
+引用而不 vendored 的外部技能（`grill-with-docs` / `grilling` / `to-spec` / `to-tickets` / `implement-spec` / `implement` / `tdd` / `research` / `code-review` / `pr`）须另装。也可以用同款 npx 方式批量拉（按实际需要挑技能）：
+
+角色绑定固定为：`analysise → research`、`verifye → code-review`；`verifym` 只做结论裁决，不绑定 `code-review`。
+
+使用 Orca 次运行时时另装其版本匹配技能：
+
+```bash
+npx skills add https://github.com/stablyai/orca --skill orca-cli --skill orchestration --global
+orca-ide skills installed --json
+```
 
 ```bash
 npx skills@1.10.1 add mattpocock/skills -g -a claude-code \
-  -s 'grilling,grill-with-docs,to-spec,to-tickets,implement,implement-spec,code-review,tdd,pr' -y
+  -s 'grilling,grill-with-docs,to-spec,to-tickets,implement,implement-spec,research,code-review,tdd,pr' -y
 ```
 
 `-s` 是 glob，支持逗号分隔；三家 `<agent>` 键同样是 `claude-code` / `opencode` / `pi`（不是 `claudecode`）。**小写化坑对外部技能仍存在**：装到 `~/.agents/skills` 的外部技能目录名会被小写，先逐个核对落盘目录名与 `EXT_SKILLS`（`scripts/harness-matrix.py`）里的引用名一致，不一致就按名调用会失败——这是一条需要在你的环境里确认的检查，不是装完就能用。（本仓自己的 9 个技能已原生小写，不受这条影响。）
@@ -158,7 +167,7 @@ npx skills@1.10.1 add mattpocock/skills -g -a claude-code \
 装完后逐个核对：
 
 ```bash
-for s in grill-with-docs grilling to-spec to-tickets implement-spec implement tdd code-review pr; do
+for s in grill-with-docs grilling to-spec to-tickets implement-spec implement tdd research code-review pr; do
   test -f ~/.agents/skills/$s/SKILL.md || echo "MISSING: $s"
 done
 ```
@@ -184,7 +193,7 @@ mkdir -p docs/plan/spec docs/build docs/verify docs/analysis docs/handoff \
 
 ```bash
 python3 scripts/check-suite.py            # S1–S22
-python3 scripts/run-negative.py           # 负控回归：82 组变异必须全部让机检变红
+python3 scripts/run-negative.py           # 负控回归：86 组变异必须全部让机检变红
 python3 scripts/gen-harness-agents.py --check  # 子代理定义生成物不漂移
 ```
 
@@ -211,6 +220,7 @@ CONVENTIONS.md              命名 / 通信 / 写权 / 验证语义 / pane 归�
 CHANGELOG.md                版本变更记录
 LICENSE                     MIT 使用许可
 herdr.md                    主运行时身份、寻址、通信与等待契约
+orca.md                     次运行时 CLI、terminal handle、orchestration 契约
 pvb-planm/SKILL.md          规划设计部门经理
 pvb-plane/SKILL.md          规划工程师（子代理）
 pvb-buildm/SKILL.md         构建实现部门经理
@@ -221,7 +231,7 @@ pvb-deploye/SKILL.md        部署工程师（子代理，跑 CI/CD、提 PR）
 pvb-analysism/SKILL.md      调研分析部门经理
 pvb-analysise/SKILL.md      调研与分析工程师（子代理）
 scripts/check-suite.py         结构机检（S1–S22）
-scripts/run-negative.py        负控回归（82 组，证明机检抓得住错误）
+scripts/run-negative.py        负控回归（86 组，证明机检抓得住错误）
 scripts/harness-matrix.py      四 harness 矩阵（机器单一来源）
 scripts/gen-harness-agents.py  子代理定义生成物写盘/漂移校验
 scripts/pre-commit             提交前钩子（装到 .git/hooks/pre-commit）

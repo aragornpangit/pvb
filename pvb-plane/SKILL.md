@@ -1,6 +1,6 @@
 ---
 name: pvb-plane
-version: 5.2.0
+version: 5.3.0
 description: 规划设计部门（planDpt）的规划工程师子代理。何时使用：pvb-planm 需要按 to-spec 起草 spec 草案、检索现状或复跑只读检查时，由 planm 派生。边界：无 pane、无收件箱、不自行开工、不写任何仓内文件（草稿只在回报里给，落盘归 planm）、不 commit、不 merge/push、不提 PR；只向 pvb-planm 回报。
 pane: none
 push: false

@@ -83,15 +83,28 @@ RIGHTS = {
 # 不留痕迹，回滚/回溯时无从判断哪个版本跑过。钉成表后任何升版都必须改这两行，
 # 改动就出现在代码 diff 里，而不是悄悄改一个 SKILL.md 的第三行。
 SKILL_VERSIONS = {
-    "planm": "5.2.0",
-    "plane": "5.2.0",
-    "buildm": "5.2.0",
-    "builde": "5.2.0",
-    "verifym": "5.2.0",
-    "verifye": "5.2.0",
-    "deploye": "5.2.0",
-    "analysism": "5.2.0",
-    "analysise": "5.2.0",
+    "planm": "5.3.0",
+    "plane": "5.3.0",
+    "buildm": "5.3.0",
+    "builde": "5.3.0",
+    "verifym": "5.3.0",
+    "verifye": "5.3.0",
+    "deploye": "5.3.0",
+    "analysism": "5.3.0",
+    "analysise": "5.3.0",
+}
+
+# 外部技能绑定与角色职责是契约，必须像 RIGHTS 一样逐角色钉死。
+EXPECTED_EXT_SKILLS = {
+    "planm": ("grill-with-docs", "grilling", "to-spec"),
+    "plane": ("to-spec",),
+    "buildm": ("to-tickets", "implement-spec"),
+    "builde": ("implement", "tdd", "code-review"),
+    "verifym": (),
+    "verifye": ("code-review",),
+    "deploye": ("pr",),
+    "analysism": ("Brave Search",),
+    "analysise": ("research",),
 }
 
 # 文件名保留字：与 CONVENTIONS.md「文件名」节点名清单一一对应（S15 校验）
@@ -179,8 +192,8 @@ CONVENTIONS_SECTIONS = [
 # 「命中多个取第一个」照样绿（审计实测）——它是寻址纪律的载重句，删改须显形。
 CONVENTIONS_ANCHORS = [
     "## 寻址（Herdr 现查，命中必须恰为 1 个）",
-    "运行时前置：Herdr 主路径必须在 Herdr-managed pane 内执行 `test \"${HERDR_ENV:-}\" = 1`；失败即停，不跨会话猜目标。Orca IDE 是次要兼容目标，仓库当前不提供其自动 adapter，禁止退回通用 `orca` 命令。",
-    "- 只通过 Herdr 的 `agent prompt` 向经理投递；`pane send-text` / `pane run` 只用于 shell、REPL 或明确的人工诊断。",
+    "运行时前置：Herdr 主路径必须在 Herdr-managed pane 内执行 `test \"${HERDR_ENV:-}\" = 1`；Orca 次路径必须先解析 `ORCA_CLI_COMMAND`、`orca-dev`、Linux `orca-ide` 或 `orca`，并用 `<ORCA> status --json` 验证。禁止在 Linux 直接运行裸 `/usr/bin/orca`，也禁止在未验证时跨 runtime 猜 target。",
+    "- Herdr 通过 `agent prompt`、Orca 通过 `orchestration send` 向经理投递；`pane send-text` / `terminal send` 只用于 shell、REPL 或明确的人工诊断。",
     # 删掉这句只剩「经理之间两步」，门铃就从「提示」变成「工单本身」，
     # 收件人可直接照门铃文字开工 —— 审计实测逃逸。
     "- 收件人必须在开工前读 inbox 原件，**不接受只凭门铃文字开工**。",
@@ -803,10 +816,12 @@ def check_roles(rep: Report) -> None:
                             f"S10 {skill} 出现代收/代持收件箱的表述: {clause.strip()[:44]!r}"
                         )
                         break
-                if "常驻 Herdr agent" not in body:
-                    rep.err(f"S12 {skill} 未声明「常驻 Herdr agent」")
+                if "常驻 runtime agent" not in body:
+                    rep.err(f"S12 {skill} 未声明「常驻 runtime agent」")
                 if f"<项目名>-{role}" not in body:
-                    rep.err(f"S12 {skill} 未给出 Herdr agent 命名格式 <项目名>-{role}")
+                    rep.err(f"S12 {skill} 未给出 runtime 命名格式 <项目名>-{role}")
+                if "Herdr" not in body or "Orca" not in body or "terminal handle" not in body:
+                    rep.err(f"S12 {skill} 未同时声明 Herdr 与 Orca runtime 寻址方式")
                 for k in ("paneLabel", "paneName", "paneTitle"):
                     if k in body:
                         rep.err(f"S12 {skill} 仍使用旧 runtime 字段 {k}（应使用 Herdr agent 名）")
@@ -1048,15 +1063,19 @@ def check_conventions(rep: Report) -> None:
             rep.err(f"S9 CONVENTIONS.md 组织表缺 {dept}（`pvb-{mgr}`）一行")
     if "herdr agent prompt" not in text:
         rep.err("S9 CONVENTIONS.md 未给出 herdr agent prompt 门铃写法")
+    if "orca-ide orchestration send" not in text:
+        rep.err("S9 CONVENTIONS.md 未给出 Orca orchestration send 门铃写法")
     # 要求示例块里真的使用 Herdr，正文关键词不能替代码示例兜底。
     blocks = re.findall(r"```[^\n]*\n(.*?)```", text, re.S)
     if not any("herdr agent prompt" in b for b in blocks):
         rep.err("S9 CONVENTIONS.md 的门铃示例代码块未使用 herdr agent prompt")
+    if not any("orca-ide orchestration send" in b for b in blocks):
+        rep.err("S9 CONVENTIONS.md 的门铃示例代码块未使用 Orca orchestration send")
     prompt_blocks = [b for b in blocks if "herdr agent prompt" in b]
     if any("--wait" in b for b in prompt_blocks):
         rep.err("S9 CONVENTIONS.md 的常规门铃示例必须异步，不得带 --wait")
-    if re.search(r"(?:\$ORCA|ORCA_CLI_COMMAND|orchestration send|terminal send)", text):
-        rep.err("S9 CONVENTIONS.md 残留通用 orca / 旧门铃写法（主运行时应为 Herdr）")
+    if re.search(r"(?m)^ORCA orchestration send", text):
+        rep.err("S9 CONVENTIONS.md 使用未解析的 ORCA 占位符（应给出可执行命令或解析规则）")
     # 版本分隔符已统一为小写 v，大写 V 的旧写法必须绝迹：命名节里写成
     # `-V{N}` 时目录里现有文件仍合法（S5 只看存量文件名），格式却已回退，
     # 下一次落盘就会造出大写 V 的文件（实测逃逸点）。
@@ -1212,7 +1231,11 @@ def check_ext_skills(rep: Report) -> None:
     （不拆票、不先红后绿、不跑两轴评审），产物形态随之漂移（探针实测）。
     匹配按词边界而非子串：`implement-spec` 不能顶替 `implement`。
     """
-    required = {r: n for r, n in M.EXT_SKILLS.items() if n}
+    for role, want in EXPECTED_EXT_SKILLS.items():
+        got = tuple(M.EXT_SKILLS.get(role, ()))
+        if got != want:
+            rep.err(f"S20 {role} 外部技能绑定 {got!r}，应为 {want!r}")
+    required = {r: n for r, n in EXPECTED_EXT_SKILLS.items() if n}
     for role, names in required.items():
         skill = f"pvb-{role}"
         f = ROOT / skill / "SKILL.md"

@@ -2,7 +2,7 @@
 
 实测版本：`herdr 0.9.5`，client/server protocol 22。
 
-Herdr 是本套件的**主运行时**；Codex / Pi / OpenCode 是运行其中的 harness。Orca IDE 是次要兼容目标，本仓库当前没有它的自动 adapter。
+Herdr 是本套件的**主运行时**；Codex / Pi / OpenCode 是运行其中的 harness。Orca 是正式支持的次运行时，契约见 `orca.md`。
 
 ## 前置条件
 
@@ -47,6 +47,6 @@ herdr agent wait "<项目名>-<receiver>" --until idle --timeout 120000
 ## 边界
 
 - 主路径只调用 `herdr`；通用 `/usr/bin/orca` 在本机是 GNOME 屏幕阅读器，不是编排器。
-- Orca IDE 需要独立 adapter；未配置时 fail closed，不静默回退到其他运行时。
+- Orca 使用独立 CLI 解析、terminal handle 与 `orchestration send`；未验证时 fail closed，不静默回退到其他运行时。
 - 不关闭不是自己创建的 workspace / tab / pane / session；不停止共享 Herdr server。
 - Herdr agent 的 instructions 与 harness custom agent 仍不是 OS 级沙箱；硬隔离需另外配置 sandbox、hooks 或独立用户。

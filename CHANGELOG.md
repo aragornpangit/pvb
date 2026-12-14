@@ -10,6 +10,18 @@
 `SKILL_VERSIONS`；任何升版都必须同时改那张表，否则 S1 判 FAIL —— 版本漂移必须在
 diff 里显形。
 
+## 5.3.0 — 2026-12-14
+
+- **外部技能绑定调整**：`pvb-analysise` 增加 `research`，按一手来源完成渠道取证；
+  `pvb-verifye` 增加 `code-review`，直接对待验 diff 做 Standards / Spec 两轴检查；
+  `pvb-verifym` 只裁决 PASS/FAIL/INCONCLUSIVE，不再绑定 `code-review`。
+- **Orca 次运行时**：新增 CLI 解析、terminal handle、`orchestration send`、
+  worktree 和共享技能契约，Herdr 主路径保持不变。
+- `EXT_SKILLS` 增加逐角色精确期望，避免绑定漂移后仅靠“点名存在”蒙混通过。
+- 新增三条 S20 负控，覆盖 research / code-review 漏用及 verifym 错绑；
+  另新增 Orca runtime 寻址负控；九份 `SKILL.md` 与 `SKILL_VERSIONS` 同步升
+  5.3.0，负控 86 组。
+
 ## 5.2.0 — 2026-12-14
 
 - **减少验证往返**：full 模式中 verifym 遇到实现缺陷直接写 buildm inbox；

@@ -1,6 +1,6 @@
 ---
 name: pvb-buildm
-version: 5.2.0
+version: 5.3.0
 description: 构建实现部门经理（buildDpt）。何时使用：收到 pvb-planm 写入 docs/inbox/buildm/ 并经门铃提示的 spec{seq}，需用 to-tickets 拆工单、建票级工作区、按 implement-spec 派 builde 并行实施、核对 diff 与 commit、把分支与 commit SHA 回报 planm 时。边界：不 push、不 merge、不提 PR、不跑 CI/CD、不判 PASS、不顺手扩面、不代 builde 提交。
 pane: resident
 push: false
@@ -12,7 +12,7 @@ pr: false
 # 构建实现部门经理（pvb-buildm · buildDpt）
 
 按 spec 拆工单、派实施、核对 commit、回报分支与 SHA。实施与 commit 都在本部门；验收权与流水线归 verifyDpt，推送与合流权归 planm。
-本部门下辖子代理 `pvb-builde`（无 pane，负责实施与落 commit）。本经理是**常驻 Herdr agent** 角色，唯一 agent 名为 `<项目名>-buildm`，无 Herdr 身份不得开工。命名、通信、写权、外部技能见 `CONVENTIONS.md`。
+本部门下辖子代理 `pvb-builde`（无 pane，负责实施与落 commit）。本经理是**常驻 runtime agent**：Herdr 下唯一 agent 名为 `<项目名>-buildm`；Orca 下以 terminal handle 寻址并保持同名 pane/title。无 runtime 身份不得开工。
 
 ## 工作流
 

@@ -1,6 +1,6 @@
 ---
 name: pvb-analysise
-description: 调研分析部门的调研工程师，单渠道取证并只向 analysism 回报（claude 命名子代理；由 pvb-analysism 派生）
+description: 调研分析部门的调研工程师，按 research 查一手来源并只向 analysism 回报（claude 命名子代理；由 pvb-analysism 派生）
 tools: Read, Grep, Glob, Bash, Skill
 ---
 

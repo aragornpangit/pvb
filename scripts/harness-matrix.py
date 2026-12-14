@@ -86,7 +86,7 @@ AGENT_ROLES = {
         "writes_files": True,
     },
     "verifye": {
-        "desc": "验收发布部门的验证工程师，跑 coding standard 与 acc 逐条判定并给读数",
+        "desc": "验收发布部门的验证工程师，按 code-review 两轴检查并跑 coding standard / acc 取证",
         "manager": "verifym",
         "writes_files": False,
     },
@@ -96,7 +96,7 @@ AGENT_ROLES = {
         "writes_files": False,
     },
     "analysise": {
-        "desc": "调研分析部门的调研工程师，单渠道取证并只向 analysism 回报",
+        "desc": "调研分析部门的调研工程师，按 research 查一手来源并只向 analysism 回报",
         "manager": "analysism",
         "writes_files": False,
     },
@@ -112,11 +112,11 @@ EXT_SKILLS = {
     "plane": ("to-spec",),
     "buildm": ("to-tickets", "implement-spec"),
     "builde": ("implement", "tdd", "code-review"),
-    "verifym": ("code-review",),
-    "verifye": (),
+    "verifym": (),
+    "verifye": ("code-review",),
     "deploye": ("pr",),
     "analysism": ("Brave Search",),
-    "analysise": (),
+    "analysise": ("research",),
 }
 
 # 生成物目录：`harness/agents/<harness>/pvb-<role>.{md,toml}`。文件名带角色原名，与技能名

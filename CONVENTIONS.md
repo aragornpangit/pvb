@@ -93,7 +93,7 @@ docs/inbox/<role>/   经理间通信收件箱，role ∈ {planm, buildm, verifym
 
 ## 通信协议（经理之间两步，缺一不可）
 
-运行时前置：Herdr 主路径必须在 Herdr-managed pane 内执行 `test "${HERDR_ENV:-}" = 1`；失败即停，不跨会话猜目标。Orca IDE 是次要兼容目标，仓库当前不提供其自动 adapter，禁止退回通用 `orca` 命令。
+运行时前置：Herdr 主路径必须在 Herdr-managed pane 内执行 `test "${HERDR_ENV:-}" = 1`；Orca 次路径必须先解析 `ORCA_CLI_COMMAND`、`orca-dev`、Linux `orca-ide` 或 `orca`，并用 `<ORCA> status --json` 验证。禁止在 Linux 直接运行裸 `/usr/bin/orca`，也禁止在未验证时跨 runtime 猜 target。
 
 1. **落盘**：写 `docs/inbox/<receiver>/{NN}-{sender}2{receiver}-{YYMMDD}T{HHMM}.md`，含结论、证据路径、需对方做的动作。
 2. **门铃**：用 **agent 间通道**通知收件人，不要把文字敲进对方终端输入框：
@@ -103,8 +103,16 @@ herdr agent prompt "<项目名>-<receiver>" \
   "【pvb {sender}→{receiver}】已写入 {路径}；请先读取 inbox 原件再继续。"
 ```
 
+- Orca 次路径使用 terminal handle 投递，`terminal send` 仍只用于 shell / REPL：
+
+```
+orca-ide orchestration send --to "<terminal-handle>" \
+  --subject "【pvb {sender}→{receiver}】已写入 {路径}" \
+  --body "请先读取 inbox 原件再继续。" --type handoff --json
+```
+
 - 常规门铃默认异步：写入 inbox 后调用 `herdr agent prompt` 但不带 `--wait`；只有用户明确要求当前回合结果或存在硬依赖时，才可显式等待。
-- 只通过 Herdr 的 `agent prompt` 向经理投递；`pane send-text` / `pane run` 只用于 shell、REPL 或明确的人工诊断。
+- Herdr 通过 `agent prompt`、Orca 通过 `orchestration send` 向经理投递；`pane send-text` / `terminal send` 只用于 shell、REPL 或明确的人工诊断。
 - agent 名是 runtime-scoped：每次发送前现查，不缓存旧名或旧 pane ID，不 dual-send。
 - 收件人必须在开工前读 inbox 原件，**不接受只凭门铃文字开工**。
 - 经理→子代理**不走 inbox**，直接派生 subagent 并把工单写进派生提示。
@@ -137,7 +145,8 @@ herdr agent get "$target"
 | `to-tickets` | buildm | 把 spec 拆成带 blocking 边的工单 |
 | `implement-spec` | buildm | 按 spec + 工单编排实施 |
 | `implement` / `tdd` / `code-review` | builde | 实施、先红后绿、两轴自审 |
-| `code-review` | verifym | 交叉核对（Standards / Spec 两轴） |
+| `code-review` | verifye | 对候选 diff 做 Standards / Spec 两轴检查 |
+| `research` | analysise | 按一手来源调研并把证据整理成 Markdown |
 | `pr` | deploye | 提交合并请求 |
 | Brave Search 等 MCP | analysism / analysise | 渠道检索的补充来源 |
 
