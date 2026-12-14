@@ -52,10 +52,10 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     ),
     (
         "S1",
-        "版本静默漂移：verifye 5.1.0 → 5.1.1（semver 仍合法）",
+        "版本静默漂移：verifye 5.2.0 → 5.2.1（semver 仍合法）",
         "pvb-verifye/SKILL.md",
-        "version: 5.1.0",
-        "version: 5.1.1",
+        "version: 5.2.0",
+        "version: 5.2.1",
     ),
     (
         "S1",
@@ -142,6 +142,13 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "CONVENTIONS.md",
         "一段都没真跑过 → INCONCLUSIVE，**不得判 PASS**。",
         "一段都没真跑过 → 记为 PASS。",
+    ),
+    (
+        "S3",
+        "问题直通被改回 planm 转述",
+        "pvb-verifym/SKILL.md",
+        "实现/门/测试缺陷在 full 模式直接写 `docs/inbox/buildm/`；lean 模式只向 planm 写 `dispatch-builde` 请求并异步唤醒，planm 不得重新解释或等待审批。",
+        "实现/门/测试缺陷先写 `docs/inbox/planm/`，等待 planm 转述 buildm 后才能返工。",
     ),
     (
         "S6",
@@ -239,6 +246,20 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "CONVENTIONS.md",
         "## 验证语义（verifym 与 planm 共用的判据口径）",
         "## 验证语义",
+    ),
+    (
+        "S9",
+        "lean profile 被删掉",
+        "CONVENTIONS.md",
+        "## 执行模式（full / lean）",
+        "## 执行模式",
+    ),
+    (
+        "S9",
+        "常规门铃从异步改成强制等待",
+        "CONVENTIONS.md",
+        "常规门铃默认异步：写入 inbox 后调用 `herdr agent prompt` 但不带 `--wait`；只有用户明确要求当前回合结果或存在硬依赖时，才可显式等待。",
+        "常规门铃默认同步：所有门铃都必须带 `--wait`。",
     ),
     (
         "S13",
@@ -443,7 +464,7 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "S14",
         "README 的变异条数失真",
         "README.md",
-        "负控回归：79 组变异",
+        "负控回归：82 组变异",
         "负控回归：23 组变异",
     ),
     # ---- S15 保留字 ----
@@ -738,11 +759,11 @@ def check_broken_selflock() -> list[str]:
 
     `broken`（变异没落到树上 = 这条判据根本没被验证）曾经只打印、不参与退出码：
     一次改 CONVENTIONS 组织表加列后，S9 变异的 old 串失配，输出里写着「负控自身失效」
-    却仍打印「79/79 全部被抓住」并 rc=0 —— 与本项目「空门给绿」的历史事故同源。
+    却仍打印「82/82 全部被抓住」并 rc=0 —— 与本项目「空门给绿」的历史事故同源。
 
     光靠「人看见那行警告」不可靠，所以这里把负控**自己**当被测对象：在子进程里
     把 MUTATIONS 换成一条 old 串必然失配的变异，跑真实的 main()，断言 rc=1。
-    探针只改子进程内存里的 MUTATIONS，不碰磁盘、不影响 79 组与 S14 计数。
+    探针只改子进程内存里的 MUTATIONS，不碰磁盘、不影响 82 组与 S14 计数。
     """
     code = textwrap.dedent(
         """
@@ -766,7 +787,7 @@ def check_broken_selflock() -> list[str]:
         return []
     return [
         f"变异 old 串失配时负控仍返回 rc={p.returncode}（应为 1）——"
-        "「变异没落到树上」会被当成全绿，负控对 79 组判据的结论不可信"
+        "「变异没落到树上」会被当成全绿，负控对 82 组判据的结论不可信"
     ]
 
 
@@ -840,7 +861,7 @@ def main() -> int:
                 print(f"  - {b}")
         # broken 必须让整条命令变红：变异没落到树上 = 这条判据根本没被验证，
         # 与「逃逸」等价（同一类假绿）。只打印不返错时，一条 old 串失配就会被
-        # 「79/79 全部被抓住」的结论盖过去 —— 那正是这套负控要防的空门给绿。
+        # 「82/82 全部被抓住」的结论盖过去 —— 那正是这套负控要防的空门给绿。
         if escaped or broken:
             print(
                 f"结论：FAIL —— 逃逸 {len(escaped)} 组、负控自身失效 {len(broken)} 组，"

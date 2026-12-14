@@ -1,6 +1,6 @@
 ---
 name: pvb-deploye
-version: 5.1.0
+version: 5.2.0
 description: 验收发布部门（verifyDpt）的部署工程师子代理。何时使用：pvb-verifym 需要跑 testcase、跑 CI 流水线或 CD 部署链、或按 pr 技能提交合并请求并取一手读数时，由 verifym 派生。边界：无 pane、无收件箱、不 merge、不 push、不执行发布与回滚、不改管道配置；只向 pvb-verifym 回报流水线 rc、PR 链接与日志路径。
 pane: none
 push: false

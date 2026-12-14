@@ -20,6 +20,12 @@
 
 这套划分不是只写在文档里：每个 `SKILL.md` 的 frontmatter 用 `pane` / `push` / `merge` / `commit` / `pr` 五键自报权限，机检拿脚本内的 `RIGHTS` 期望表逐角色比对，声明与正文表述不一致即 FAIL。
 
+## 执行模式
+
+- **full**：九个角色全开，适合跨模块、高风险、多票并行或需要发布审计的工作。
+- **lean**：固定 `planm + builde + verifym`。verifym 可直接跑只读验收；verifye、deploye、buildm、plane、analysism 按需启用，PASS/FAIL 结论权仍只归 verifym。
+- 调研只在外部证据、技术选型或独立审计确有需要时启用，不作为默认步骤。
+
 ## 产物链（spec 驱动）
 
 产品规格只存 spec 文档，**不写 PRD**。单向链：
@@ -27,12 +33,15 @@
 ```
 用户 grill ←planm→ 意图澄清
    → plane 按 to-spec 起草草案（只回报、不落盘）
-   → planm 委托 analysisDpt 多渠道调研 → research report
+   → 按需委托 analysisDpt 调研 → research report（不需要则跳过）
    → planm 固化 spec{seq} 落 docs/plan/spec/（含验收标准 {seq}.acc{M}）
-   → buildm 用 to-tickets 拆工单，派 builde 并行实施（无依赖派满、不少于 4 个）并 commit
+   → full 由 buildm 拆票派发；lean 由 planm 直接派生 builde
+   → 所有真实独立工单并行实施，不设固定最低代理人数，并 commit
    → planm 先推票分支 → verifyDpt 逐条 acc 验收 + deploye 跑 CI/CD 并提 PR
    → PASS 后 planm merge 并 push main
 ```
+
+门铃默认异步；状态件按里程碑批量更新。full 模式下 verifym 把实现缺陷直通 buildm；lean 模式只向 planm 发 `dispatch-builde` 请求，由 planm 机械派发，不重新解释或等待审批。
 
 ## 层级
 
@@ -175,7 +184,7 @@ mkdir -p docs/plan/spec docs/build docs/verify docs/analysis docs/handoff \
 
 ```bash
 python3 scripts/check-suite.py            # S1–S22
-python3 scripts/run-negative.py           # 负控回归：79 组变异必须全部让机检变红
+python3 scripts/run-negative.py           # 负控回归：82 组变异必须全部让机检变红
 python3 scripts/gen-harness-agents.py --check  # 子代理定义生成物不漂移
 ```
 
@@ -191,7 +200,7 @@ ln -sfn ../../scripts/pre-commit .git/hooks/pre-commit
 
 ## 已知取舍
 
-机检对最要害的几句口径（结论表三行、`不得降级为 PASS`、`推送与合流只属 planm`、`无依赖派满且不少于 4 个 builde`、`不写 PRD`、负控载重句等）用的是**脚本内硬编码的字面锚点**（`CANON_RULINGS` / `NEG_CONTROL_ANCHORS` / `CONVENTIONS_ANCHORS` / `SKILL_VERSIONS`）。改这些句子必须同步改脚本——这是有意的取舍：口径变动必须显形于 diff，代价是维护成本真实存在。
+机检对最要害的几句口径（结论表三行、`不得降级为 PASS`、`推送与合流只属 planm`、动态并行度、异步门铃、lean profile、`不写 PRD`、负控载重句等）用的是**脚本内硬编码的字面锚点**（`CANON_RULINGS` / `NEG_CONTROL_ANCHORS` / `CONVENTIONS_ANCHORS` / `SKILL_VERSIONS`）。改这些句子必须同步改脚本——这是有意的取舍：口径变动必须显形于 diff，代价是维护成本真实存在。
 
 `POSITIVE_CLAIM`（口径反转）仍是措辞枚举：换一种说法仍可能逃过一次，兜底靠上面的锚点。新发现逃逸时，正确做法是把它补成 `run-negative.py` 里的一条变异并修规则，而不是加宽正则。
 
@@ -212,7 +221,7 @@ pvb-deploye/SKILL.md        部署工程师（子代理，跑 CI/CD、提 PR）
 pvb-analysism/SKILL.md      调研分析部门经理
 pvb-analysise/SKILL.md      调研与分析工程师（子代理）
 scripts/check-suite.py         结构机检（S1–S22）
-scripts/run-negative.py        负控回归（79 组，证明机检抓得住错误）
+scripts/run-negative.py        负控回归（82 组，证明机检抓得住错误）
 scripts/harness-matrix.py      四 harness 矩阵（机器单一来源）
 scripts/gen-harness-agents.py  子代理定义生成物写盘/漂移校验
 scripts/pre-commit             提交前钩子（装到 .git/hooks/pre-commit）

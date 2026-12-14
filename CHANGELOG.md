@@ -10,6 +10,19 @@
 `SKILL_VERSIONS`；任何升版都必须同时改那张表，否则 S1 判 FAIL —— 版本漂移必须在
 diff 里显形。
 
+## 5.2.0 — 2026-12-14
+
+- **减少验证往返**：full 模式中 verifym 遇到实现缺陷直接写 buildm inbox；
+  lean 模式只向 planm 发 `dispatch-builde`，planm 机械派发，不重新解释或审批。
+- **动态并行**：删除「无依赖至少 4 个 builde」的固定人数要求，改为按真实独立
+  ticket 数全部并行派发。
+- **lean profile**：固定 `planm + builde + verifym`；verifye / deploye / buildm /
+  plane / analysism 按需启用，verifym 可直接执行只读验收。
+- **调研按需**：只有外部证据、技术选型或独立审计需要时才启用 analysisDpt。
+- **默认异步**：常规门铃不等待，状态件按里程碑批量更新；只有硬依赖或用户要求
+  当前回合结果时才显式等待。
+- 九份 `SKILL.md`、`SKILL_VERSIONS` 与负控回归同步升 5.2.0；负控 82 组。
+
 ## 5.1.0 — 2026-12-14
 
 - **Codex 适配现代化**：改用 Codex 0.177.4 的 standalone TOML custom agents，

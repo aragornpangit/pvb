@@ -155,8 +155,13 @@ def _common_body(role: str) -> list[str]:
     是同一事实的第二个来源；S22 又逐字节钉死生成物，删掉不会丢防线。
     """
     mgr = AGENT_ROLES[role]["manager"]
+    route = (
+        "full 模式向 `pvb-buildm`、lean 模式向 `pvb-planm` 回报。"
+        if role == "builde"
+        else f"只向派发你的 `pvb-{mgr}` 回报。"
+    )
     return [
-        f"- 只向派发你的 `pvb-{mgr}` 回报。",
+        f"- {route}",
         "- 无 pane、无收件箱：不 join、不轮询、不自建工作区或 worktree。",
         "- 外部技能不可用时标 `[SKILL_UNAVAILABLE]`；已知路径则直读其 `SKILL.md`，"
         "否则停止并报告缺失，不静默跳过。",

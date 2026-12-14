@@ -16,6 +16,13 @@
 | verifyDpt 验收发布 | `pvb-verifym` | `pvb-verifye` / `pvb-deploye` | P&V | 按 spec{seq}.acc{M} 逐条判 PASS/FAIL/INCONCLUSIVE；**跑 testcase / CI / CD 归本部门**，PR 由 deploye 提交 |
 | analysisDpt 调研分析 | `pvb-analysism` | `pvb-analysise` | P&V | 按渠道并行调研、汇总 research report；只读审计：假修、遗漏、伪需求、处方安全洞 |
 
+## 执行模式（full / lean）
+
+- **full**：保留九个角色，用于跨模块、高风险、需要多渠道调研或严格发布审计的工作。
+- **lean**：lean profile 固定为 `planm + builde + verifym` 三角色；`verifye` / `deploye` / `buildm` / `plane` / `analysism` 按需启用。verifym 可直接执行 verifye 的只读检查，但 PASS/FAIL 结论权仍只属 verifym。
+- lean 下 builde 直接向 planm 回报；只有多票拆解、并行工作区协调或 diff 批量核对确有需要时才启用 buildm。
+- 分析调研按需启用：仅在外部证据、技术选型或独立审计确有需要时进入 analysisDpt。
+
 四权分立（每个部门独占一权，任角色不得跨部门兼权）：**实现与 commit 权**（buildDpt：builde 改代码并落 commit、buildm 核对）≠ **验证权**（verifyDpt：verifye 出一手读数、verifym 据读数判 PASS/FAIL、deploye 跑 CI/CD 并提 PR）≠ **推送与合流权**（planDpt：planm 推票分支、merge 并推 main）≠ **调研与审计权**（analysisDpt：analysise 只读出证）。
 
 写操作归属：**git commit** 归 `pvb-builde`（buildDpt 子代理），`pvb-buildm` 核对 diff 后放行；**push（票分支与 main）与 merge 合流**只归 `pvb-planm`；**PR 提交、CI/CD 执行**只归 `pvb-deploye`（verifyDpt 子代理）。buildDpt 不 push、不 merge；planDpt 不跑流水线。发布、回滚、删共享分支不属任何角色，只出清单交用户裁定。
@@ -29,7 +36,7 @@
 ```
 用户 grill ─planm─→ 需求澄清（grill-with-docs / grilling）
           ─plane─→ spec 草稿（to-spec，只回报不落盘）
-          ─planm─→ 委托 analysisDpt 调研（Herdr agent prompt，不自己查）
+          ─planm─→ 按需委托 analysisDpt 调研（Herdr agent prompt，不自己查）
        ─analysism─→ 多 analysise 并行渠道 → research report
           ─planm─→ 综合 grill 结果与调研报告，to-spec 固化 spec{seq}（含 acc），落 docs/plan/spec/
           ─buildm─→ to-tickets 拆工单 → 建票分支/worktree → 派 builde 并行实施 → commit
@@ -39,7 +46,9 @@
 
 产品规格只保存为 spec 文档，**不写 PRD**。spec 的验收标准编码为 `{seq}.acc{M}-v{N}`，写在 spec 正文，不另立文件。
 
-无依赖的任务派满并行，且不少于 4 个 builde。有依赖时按 ticket 的 blocking 边分批，每批内仍并行。
+无依赖工单全部并行派发，但不设固定最低 builde 数量；并行度等于真实独立工作单元数。有依赖时按 ticket 的 blocking 边分批，每批内仍并行。
+
+分析调研按需启用：仅在外部证据、技术选型或独立审计确有需要时进入 analysisDpt。
 
 ## 目录（相对被服务项目根）
 
@@ -91,15 +100,16 @@ docs/inbox/<role>/   经理间通信收件箱，role ∈ {planm, buildm, verifym
 
 ```
 herdr agent prompt "<项目名>-<receiver>" \
-  "【pvb {sender}→{receiver}】已写入 {路径}；请先读取 inbox 原件再继续。" \
-  --wait --timeout 120000
+  "【pvb {sender}→{receiver}】已写入 {路径}；请先读取 inbox 原件再继续。"
 ```
 
+- 常规门铃默认异步：写入 inbox 后调用 `herdr agent prompt` 但不带 `--wait`；只有用户明确要求当前回合结果或存在硬依赖时，才可显式等待。
 - 只通过 Herdr 的 `agent prompt` 向经理投递；`pane send-text` / `pane run` 只用于 shell、REPL 或明确的人工诊断。
 - agent 名是 runtime-scoped：每次发送前现查，不缓存旧名或旧 pane ID，不 dual-send。
 - 收件人必须在开工前读 inbox 原件，**不接受只凭门铃文字开工**。
 - 经理→子代理**不走 inbox**，直接派生 subagent 并把工单写进派生提示。
 - planm 委托 analysism 调研时，收件人是 Herdr agent 名 `<项目名>-analysism`（带项目前缀），不是技能名。
+- 实现/门/测试缺陷在 full 模式由 verifym 直写 buildm inbox；lean 模式只发 `dispatch-builde` 请求给 planm。planm 只做机械派发，不做缺陷解释或审批。
 
 ## 寻址（Herdr 现查，命中必须恰为 1 个）
 
@@ -113,6 +123,8 @@ herdr agent get "$target"
 - `herdr agent get` 未命中 = 对端未启动；返回歧义 = 命名冲突。两种都不许猜着投递。
 - 批量发现用 `herdr agent list`，读取 `.result.agents[]` 的 `pane_id` / `terminal_id` / lifecycle 状态，不推测 ID。
 - 只读**自己的直接下属**的 pane 与屏幕，不越级。
+
+状态件是异步里程碑记录，不承担锁或确认机制；planm 按阶段批量更新，任何人不得为等待状态确认阻塞主线。
 
 ## 外部技能
 

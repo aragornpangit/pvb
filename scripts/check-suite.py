@@ -83,15 +83,15 @@ RIGHTS = {
 # 不留痕迹，回滚/回溯时无从判断哪个版本跑过。钉成表后任何升版都必须改这两行，
 # 改动就出现在代码 diff 里，而不是悄悄改一个 SKILL.md 的第三行。
 SKILL_VERSIONS = {
-    "planm": "5.1.0",
-    "plane": "5.1.0",
-    "buildm": "5.1.0",
-    "builde": "5.1.0",
-    "verifym": "5.1.0",
-    "verifye": "5.1.0",
-    "deploye": "5.1.0",
-    "analysism": "5.1.0",
-    "analysise": "5.1.0",
+    "planm": "5.2.0",
+    "plane": "5.2.0",
+    "buildm": "5.2.0",
+    "builde": "5.2.0",
+    "verifym": "5.2.0",
+    "verifye": "5.2.0",
+    "deploye": "5.2.0",
+    "analysism": "5.2.0",
+    "analysise": "5.2.0",
 }
 
 # 文件名保留字：与 CONVENTIONS.md「文件名」节点名清单一一对应（S15 校验）
@@ -166,6 +166,7 @@ FILENAME_BARE = re.compile(r"\{[A-Za-z-]+\}[^\s`|]{0,24}\.md")
 
 CONVENTIONS_SECTIONS = [
     "## 组织",
+    "## 执行模式（full / lean）",
     "## 产物链（spec 驱动，单向）",
     "## 文件名（唯一格式，不得自创第二种）",
     "## 通信协议（经理之间两步，缺一不可）",
@@ -185,6 +186,9 @@ CONVENTIONS_ANCHORS = [
     "- 收件人必须在开工前读 inbox 原件，**不接受只凭门铃文字开工**。",
     # 委托调研的收件人是 Herdr agent 名而不是技能名：写成技能名时寻址失败。
     "- planm 委托 analysism 调研时，收件人是 Herdr agent 名 `<项目名>-analysism`（带项目前缀），不是技能名。",
+    "lean profile 固定为 `planm + builde + verifym` 三角色；`verifye` / `deploye` / `buildm` / `plane` / `analysism` 按需启用。",
+    "常规门铃默认异步：写入 inbox 后调用 `herdr agent prompt` 但不带 `--wait`；只有用户明确要求当前回合结果或存在硬依赖时，才可显式等待。",
+    "状态件是异步里程碑记录，不承担锁或确认机制；planm 按阶段批量更新，任何人不得为等待状态确认阻塞主线。",
 ]
 
 # 越权授予：按 token 逐个查。未获授权的角色，任何提到该 token 的分句都必须带否定词，
@@ -216,6 +220,7 @@ CANON_RULINGS = {
         "| FAIL | 任一 acc 的 rc 不符 / 负控不红 / 应跑未跑但可判定 |",
         "| INCONCLUSIVE | 判据无法执行（环境缺失、acc 不可机检、一段都没真跑过）——**不得降级为 PASS** |",
         "应执行却跳过 = 证据缺口，记 FAIL 或 INCONCLUSIVE，不记 PASS。",
+        "实现/门/测试缺陷在 full 模式直接写 `docs/inbox/buildm/`；lean 模式只向 planm 写 `dispatch-builde` 请求并异步唤醒，planm 不得重新解释或等待审批。",
     ],
     "pvb-verifye/SKILL.md": ["应执行却跳过 = 证据缺口，明确标出，不记作通过。"],
     # 「不判 PASS」「不代提交」这类否定句是被删就放宽的载重句：删掉它不会
@@ -223,8 +228,9 @@ CANON_RULINGS = {
     "pvb-buildm/SKILL.md": [
         "**不判 PASS**：自己的读数是口供，PASS 由 verifym 判。",
         "不符退回重做，不代改、不代提交。",
-        # 并行下限是规格硬要求：改成「视情况派 1 个」不影响任何关键词检查。
-        "**无依赖的工单派满并行，且不少于 4 个 builde**",
+        # 并行度必须服从真实工作单元数，不得用固定人数制造空转或过度拆分。
+        "**无依赖的工单全部并行派发，不设固定最低子代理数**",
+        "收到 verifym 的缺陷 inbox 后直接追加/重开 ticket，不等待 planm 转述；spec/判据争议才停并升级 planm。",
     ],
     "pvb-analysise/SKILL.md": ["不判 PASS、不裁决"],
     "pvb-planm/SKILL.md": [
@@ -242,7 +248,8 @@ CANON_RULINGS = {
         "时序：**先推票分支**，再由 verifyDpt 取托管 CI 证据。",
         "一段都没真跑过 → INCONCLUSIVE，**不得判 PASS**。",
         "产品规格只保存为 spec 文档，**不写 PRD**。",
-        "无依赖的任务派满并行，且不少于 4 个 builde。",
+        "无依赖工单全部并行派发，但不设固定最低 builde 数量；并行度等于真实独立工作单元数。",
+        "分析调研按需启用：仅在外部证据、技术选型或独立审计确有需要时进入 analysisDpt。",
         "被外部技能带进来的 `disable-model-invocation` 字段须先从其 frontmatter 删除",
     ],
 }
@@ -1045,6 +1052,9 @@ def check_conventions(rep: Report) -> None:
     blocks = re.findall(r"```[^\n]*\n(.*?)```", text, re.S)
     if not any("herdr agent prompt" in b for b in blocks):
         rep.err("S9 CONVENTIONS.md 的门铃示例代码块未使用 herdr agent prompt")
+    prompt_blocks = [b for b in blocks if "herdr agent prompt" in b]
+    if any("--wait" in b for b in prompt_blocks):
+        rep.err("S9 CONVENTIONS.md 的常规门铃示例必须异步，不得带 --wait")
     if re.search(r"(?:\$ORCA|ORCA_CLI_COMMAND|orchestration send|terminal send)", text):
         rep.err("S9 CONVENTIONS.md 残留通用 orca / 旧门铃写法（主运行时应为 Herdr）")
     # 版本分隔符已统一为小写 v，大写 V 的旧写法必须绝迹：命名节里写成

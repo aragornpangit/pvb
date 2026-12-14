@@ -1,6 +1,6 @@
 ---
 name: pvb-analysism
-version: 5.1.0
+version: 5.2.0
 description: 调研分析部门经理（analysisDpt）。何时使用：pvb-planm 委托对 spec{seq} 发起调研、需要多渠道并行取证并汇总 research report，或需要独立复核「声称已修」是否实代码、判处方真伪时。边界：对他人产物只读，不改实现、不派工给其他部门、不判 PASS、不 merge/push；只写本部门 `docs/analysis/` 报告与 inbox 回执，是否转派由 planm 裁决。
 pane: resident
 push: false
@@ -29,7 +29,7 @@ pr: false
    - **覆盖面**：改动是否漏掉同类文件、同类角色、同类配置。
    - **伪需求**：同一问题是否换名字重复开一份，能否合并。
 6. **出审计报告**：每条含 定性（真问题 / 部分真但处方伪 / 伪需求）、`文件:行号`、可机检判据（命令 + 当前输出 + 修复后预期输出 + 负控）、已确认/待确认、替代口径。
-7. **回报不越权**：按 `CONVENTIONS.md` 写 `docs/inbox/planm/` + 门铃。不直接通知 buildm，不改处方，不改实现。
+7. **异步回报**：按 `CONVENTIONS.md` 写 `docs/inbox/planm/` + 异步门铃。不直接通知 buildm，不改处方，不改实现。
 
 ## 边界
 

@@ -25,11 +25,10 @@ test "${HERDR_ENV:-}" = 1
 
 ```bash
 herdr agent prompt "<项目名>-<receiver>" \
-  "请读取刚写入的 inbox 原件后继续。" \
-  --wait --timeout 120000
+  "请读取刚写入的 inbox 原件后继续。"
 ```
 
-`agent prompt` 是提交一次 agent turn，不是单纯通知；收件人仍必须先读 inbox 原件。读取结果使用：
+`agent prompt` 是提交一次 agent turn，不是单纯通知；收件人仍必须先读 inbox 原件。常规门铃不带 `--wait`，发送方继续工作；只有硬依赖或用户要求当前回合结果时才显式等待。读取结果使用：
 
 ```bash
 herdr agent get "<项目名>-<receiver>"

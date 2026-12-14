@@ -1,6 +1,6 @@
 ---
 name: pvb-verifye
-version: 5.1.0
+version: 5.2.0
 description: 验收发布部门（verifyDpt）的验证工程师子代理。何时使用：pvb-verifym 接到已批准 spec{seq} 后，派生本方跑 coding standard（lint / typecheck / 规范检查）或按 acc 清单独立执行取一手读数时。边界：无 pane、无收件箱、不改实现、不改判据、不 merge、不 push、不提 PR、不跑 CI/CD 流水线；只向 pvb-verifym 回报原始读数。
 pane: none
 push: false
