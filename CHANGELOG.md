@@ -10,6 +10,23 @@
 `SKILL_VERSIONS`；任何升版都必须同时改那张表，否则 S1 判 FAIL —— 版本漂移必须在
 diff 里显形。
 
+## 5.1.0 — 2026-12-14
+
+- **Codex 适配现代化**：改用 Codex 0.177.4 的 standalone TOML custom agents，
+  生成 `harness/agents/codex/pvb-<role>.toml`；四家 harness 共 20 个子代理定义。
+  删除 Codex「无定义目录 / 无 `[agents]`」的过期说明。
+- **工作区契约修正**：并行实施明确为一票一分支一 worktree，由 buildm 创建并记录，
+  planm 推送、合流和回收，避免多个 builde 共用可写工作区。
+- **门禁修正**：文件名校验不再放行下划线、伪时间戳、连续点或未登记点文件；
+  脚本矩阵改名为 `harness-matrix.py` 以符合自身命名契约。
+- **缓存隔离**：S5 不再扫描 `.ruff_cache` 等常见工具缓存；负控基线主动加入缓存夹具。
+- **单一来源**：负控检查项集合直接读取 `check-suite.CHECK_IDS`，不再复制 S1–S22。
+- **效率与失败语义**：PR 技能缺失时允许使用仓库已配置的 `gh` / `glab`，否则
+  deploye 必须报 INCONCLUSIVE；补齐经理 handoff 写权。
+- **文档与合规**：修正目录名、版本号、脚本数量、`main` 分支名和 harness 版本；
+  新增 MIT `LICENSE`。
+- 九份 `SKILL.md`、`SKILL_VERSIONS` 与负控回归同步升 5.1.0；负控 79 组。
+
 ## 5.0.0 — 2026-12-14
 
 角色名全部小写化（**breaking**，需重装）。仅改名字，不改角色编制、权力划分、

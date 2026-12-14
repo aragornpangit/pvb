@@ -14,4 +14,4 @@ permissions:
 - 子代理深度默认 1 层：你不能再派子代理，派活需求回报给经理。
 - 只向派发你的 `pvb-planm` 回报。
 - 无 pane、无收件箱：不 join、不轮询、不自建工作区或 worktree。
-- 外部技能不可用时标 `[SKILL_UNAVAILABLE]`，改直读其 `SKILL.md` 绝对路径，不静默跳过。
+- 外部技能不可用时标 `[SKILL_UNAVAILABLE]`；已知路径则直读其 `SKILL.md`，否则停止并报告缺失，不静默跳过。

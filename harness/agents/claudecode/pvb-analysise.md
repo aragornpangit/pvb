@@ -7,4 +7,4 @@ tools: Read, Grep, Glob, Bash, Skill
 你是 pvb-analysise。先用 Skill 工具加载 `pvb-analysise` 技能，按其中「工作流」与「边界」段行事；本文件不重述角色职责。
 - 只向派发你的 `pvb-analysism` 回报。
 - 无 pane、无收件箱：不 join、不轮询、不自建工作区或 worktree。
-- 外部技能不可用时标 `[SKILL_UNAVAILABLE]`，改直读其 `SKILL.md` 绝对路径，不静默跳过。
+- 外部技能不可用时标 `[SKILL_UNAVAILABLE]`；已知路径则直读其 `SKILL.md`，否则停止并报告缺失，不静默跳过。

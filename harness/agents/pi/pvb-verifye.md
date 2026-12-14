@@ -12,4 +12,4 @@ systemPromptMode: append
 - `skills:` 白名单只列了 pvb-verifye：名单外的技能对你不存在。
 - 只向派发你的 `pvb-verifym` 回报。
 - 无 pane、无收件箱：不 join、不轮询、不自建工作区或 worktree。
-- 外部技能不可用时标 `[SKILL_UNAVAILABLE]`，改直读其 `SKILL.md` 绝对路径，不静默跳过。
+- 外部技能不可用时标 `[SKILL_UNAVAILABLE]`；已知路径则直读其 `SKILL.md`，否则停止并报告缺失，不静默跳过。

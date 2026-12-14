@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""把 `harness_matrix.render_agent()` 的渲染结果写盘 / 校验漂移。
+"""把 `harness-matrix.render_agent()` 的渲染结果写盘 / 校验漂移。
 
-为什么生成而不是手写：三份定义文件（claudecode / pi / opencode）描述的是同一批角色，
+为什么生成而不是手写：四份定义文件（claudecode / codex / pi / opencode）描述的是同一批角色，
 手写就会各说各话 —— 那时「pi 的子代理没有 Edit」这种事实只存在于某个文件的一句话里，
-改一处漏两处没人发现。渲染函数在 `harness_matrix.py`，生成脚本和机检 S22 共用它，
+改一处漏两处没人发现。渲染函数在 `harness-matrix.py`，生成脚本和机检 S22 共用它，
 所以「生成物 ≠ 渲染结果」只有一种可能：有人手改了生成物。
 
-漂移判定同样只有一份：`harness_matrix.agent_drift()`。本脚本 `--check` 与
+漂移判定同样只有一份：`harness-matrix.agent_drift()`。本脚本 `--check` 与
 `check-suite.py` 的 S22 都调它，不各写一套「缺文件/漂移/多余」的比较 —— 两份判定
 独立演化，正是本套件在文档层反复抓的那种漂移。
 
@@ -20,14 +20,18 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-import harness_matrix as M  # noqa: E402
-
 ROOT = Path(__file__).resolve().parent.parent
+_MATRIX_SPEC = importlib.util.spec_from_file_location(
+    "pvb_harness_matrix", Path(__file__).with_name("harness-matrix.py")
+)
+if _MATRIX_SPEC is None or _MATRIX_SPEC.loader is None:
+    raise RuntimeError("无法加载 scripts/harness-matrix.py")
+M = importlib.util.module_from_spec(_MATRIX_SPEC)
+_MATRIX_SPEC.loader.exec_module(M)
 
 
 def on_disk() -> dict[str, Path]:
@@ -43,7 +47,7 @@ def on_disk() -> dict[str, Path]:
 
 
 def check() -> list[str]:
-    """漂移清单。判定在 harness_matrix.agent_drift()，与 S22 共用同一实现。"""
+    """漂移清单。判定在 harness-matrix.agent_drift()，与 S22 共用同一实现。"""
     return M.agent_drift()
 
 

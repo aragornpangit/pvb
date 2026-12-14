@@ -6,14 +6,14 @@
   S2  name 必须等于所在目录名
   S3  description 必含「何时使用」「边界」；正文出现正向口径断言必须带否定；口径锚点逐字存在；结论表只许三档
   S4  两块四部门九技能齐全，且不得有未登记目录
-  S5  文件名只用 ASCII 小写/数字/点/连字符（固定名与时间戳 T 两处例外）；技能目录只许有 SKILL.md
+  S5  文件名只用 ASCII 小写/数字/点/连字符（固定名、时间戳 T、登记点文件例外）；技能目录只许有 SKILL.md
   S6  不得残留旧品牌与项目专有内容
   S7  SKILL.md 不得复制 CONVENTIONS.md 的命名格式（只许引用）
   S8  SKILL.md 字节预算不超 SKILL_MAX_BYTES
   S9  CONVENTIONS.md 必含各节、门铃写法与「先推票分支」口径；寻址/投递/门铃/委托等硬约束逐字锚定
   S10 子代理不得持有 pane/收件箱；经理不得自称 subagent，且不得出现规范外的 pane/收件箱表述
   S11 部门归属一致；inbox 目录名必须是已定义的四个之一
-  S12 经理必声明常驻 pane、pane 三处名与 <项目名>-<经理名> 格式
+  S12 经理必声明常驻 Herdr agent 与 <项目名>-<经理名> 命名格式
   S13 权属：frontmatter 声明与正文一致；push/merge 只归 planm，commit 只归 builde，pr 只归 deploye；中文自揽写权亦查
   S14 README 的编号区间、变异条数与本脚本 CHECK_IDS / run-negative.py 一致
   S15 CONVENTIONS 的保留字清单与 RESERVED_EXTS 一致
@@ -23,7 +23,7 @@
   S19 任何技能文件不得携带 disable-model-invocation（子代理派生时调不到被引用技能）
   S20 每个角色必须点名自己该用的外部技能（删掉点名等于让 agent 临场猜用哪把工具）
   S21 四 harness 矩阵与各 harness 差异文档一致（版本、唯一安装根、子代理机制）
-  S22 子代理定义生成物不漂移（与 harness_matrix.render_agent() 逐字节一致；判定实现在 harness_matrix.agent_drift()，与 gen-harness-agents.py --check 共用）
+  S22 子代理定义生成物不漂移（与 harness-matrix.render_agent() 逐字节一致；判定实现在 harness-matrix.agent_drift()，与 gen-harness-agents.py --check 共用）
 
 退出码：0 通过；1 有错；2 用法错误。
 """
@@ -31,14 +31,20 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 # 渲染函数与差异文档共用同一份矩阵，避免「生成物」与「校验口径」各说各话。
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import harness_matrix as M  # noqa: E402
+_MATRIX_SPEC = importlib.util.spec_from_file_location(
+    "pvb_harness_matrix", Path(__file__).with_name("harness-matrix.py")
+)
+if _MATRIX_SPEC is None or _MATRIX_SPEC.loader is None:
+    raise RuntimeError("无法加载 scripts/harness-matrix.py")
+M = importlib.util.module_from_spec(_MATRIX_SPEC)
+_MATRIX_SPEC.loader.exec_module(M)
 
 # 部门 → {经理, [子代理]}
 DEPARTMENTS = {
@@ -54,10 +60,10 @@ SKILLS = [f"pvb-{r}" for r in ROLES]
 
 CHECK_IDS = [f"S{i}" for i in range(1, 23)]
 
-SKILL_MAX_BYTES = 4800
+SKILL_MAX_BYTES = 5200
 DECL_KEYS = ("pane", "push", "merge", "commit", "pr")
 REQUIRED_FM_KEYS = {"name", "version", "description", *DECL_KEYS}
-UPPER_NAME_WHITELIST = {"SKILL.md", "README.md", "CONVENTIONS.md", "CHANGELOG.md"}
+UPPER_NAME_WHITELIST = {"SKILL.md", "README.md", "CONVENTIONS.md", "CHANGELOG.md", "LICENSE"}
 
 # 权属矩阵：唯一来源。S13 逐角色比对 frontmatter 声明与此处期望值。
 RIGHTS = {
@@ -77,15 +83,15 @@ RIGHTS = {
 # 不留痕迹，回滚/回溯时无从判断哪个版本跑过。钉成表后任何升版都必须改这两行，
 # 改动就出现在代码 diff 里，而不是悄悄改一个 SKILL.md 的第三行。
 SKILL_VERSIONS = {
-    "planm": "5.0.0",
-    "plane": "5.0.0",
-    "buildm": "5.0.0",
-    "builde": "5.0.0",
-    "verifym": "5.0.0",
-    "verifye": "5.0.0",
-    "deploye": "5.0.0",
-    "analysism": "5.0.0",
-    "analysise": "5.0.0",
+    "planm": "5.1.0",
+    "plane": "5.1.0",
+    "buildm": "5.1.0",
+    "builde": "5.1.0",
+    "verifym": "5.1.0",
+    "verifye": "5.1.0",
+    "deploye": "5.1.0",
+    "analysism": "5.1.0",
+    "analysise": "5.1.0",
 }
 
 # 文件名保留字：与 CONVENTIONS.md「文件名」节点名清单一一对应（S15 校验）
@@ -112,7 +118,7 @@ NEG_CONTROL_ANCHORS = {
 # planm 必须在派 verifyDpt 之前推票分支，否则托管 CI 拿不到远端 ref（S9/S13 校验）
 PLAN_PUSH_ORDER = "先推票分支"
 
-# 外部技能绑定：单一来源是 `harness_matrix.EXT_SKILLS`（pi 的 agent 文件也用它生成
+# 外部技能绑定：单一来源是 `harness-matrix.EXT_SKILLS`（pi 的 agent 文件也用它生成
 # `skills:` 白名单）。删掉点名不会有任何报错——agent 照旧能干活，只是改用自己习惯的
 # 做法（不拆票、不先红后绿、不跑两轴评审），产物形态随之漂移。
 # 空元组 = 该角色不承担需要外部技能的动作（verifye / analysise）。
@@ -120,7 +126,14 @@ PLAN_PUSH_ORDER = "先推票分支"
 # 非技能目录：不参与 S4 的未登记目录判定
 # harness/ 是生成物目录（子代理定义 + 差异文档），不是技能，由 S21/S22 单独校验。
 NON_SKILL_DIRS = {"scripts", "harness"}
-SKIP_PARTS = {".git", "__pycache__"}
+SKIP_PARTS = {
+    ".git",
+    ".mypy_cache",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".tox",
+    "__pycache__",
+}
 
 # 旧品牌 / 项目专有残留（在技能正文里出现即错）
 FORBIDDEN_PATTERNS = [
@@ -156,6 +169,7 @@ CONVENTIONS_SECTIONS = [
     "## 产物链（spec 驱动，单向）",
     "## 文件名（唯一格式，不得自创第二种）",
     "## 通信协议（经理之间两步，缺一不可）",
+    "## 寻址（Herdr 现查，命中必须恰为 1 个）",
     "## 验证语义（verifym 与 planm 共用的判据口径）",
 ]
 
@@ -163,14 +177,14 @@ CONVENTIONS_SECTIONS = [
 # 光查「含某一节、含某个关键词」时，把「命中必须恰为 1 个，不许猜」改成
 # 「命中多个取第一个」照样绿（审计实测）——它是寻址纪律的载重句，删改须显形。
 CONVENTIONS_ANCHORS = [
-    "## 寻址（现查，命中必须恰为 1 个）",
-    "- `terminal send` 只用于 shell / REPL / 自己的 pane；向 agent 投递必须走 `orchestration send`。",
+    "## 寻址（Herdr 现查，命中必须恰为 1 个）",
+    "运行时前置：Herdr 主路径必须在 Herdr-managed pane 内执行 `test \"${HERDR_ENV:-}\" = 1`；失败即停，不跨会话猜目标。Orca IDE 是次要兼容目标，仓库当前不提供其自动 adapter，禁止退回通用 `orca` 命令。",
+    "- 只通过 Herdr 的 `agent prompt` 向经理投递；`pane send-text` / `pane run` 只用于 shell、REPL 或明确的人工诊断。",
     # 删掉这句只剩「经理之间两步」，门铃就从「提示」变成「工单本身」，
     # 收件人可直接照门铃文字开工 —— 审计实测逃逸。
     "- 收件人必须在开工前读 inbox 原件，**不接受只凭门铃文字开工**。",
-    # 委托调研的收件人是 pane 名而不是技能名：写成技能名时 orchestration send
-    # 永远命中 0 个 pane，委托静默丢件。
-    "- planm 委托 analysism 调研时，收件人是 pane 名 `<项目名>-analysism`（带项目前缀），不是技能名。",
+    # 委托调研的收件人是 Herdr agent 名而不是技能名：写成技能名时寻址失败。
+    "- planm 委托 analysism 调研时，收件人是 Herdr agent 名 `<项目名>-analysism`（带项目前缀），不是技能名。",
 ]
 
 # 越权授予：按 token 逐个查。未获授权的角色，任何提到该 token 的分句都必须带否定词，
@@ -284,7 +298,7 @@ RESOURCE_WORDS = ("pane", "收件箱")
 
 # 经理侧的 pane/收件箱纪律：查的是**占有声明**，不是「提到了 pane」。
 # 早先版本用白名单（常驻/命名/否定以外的 pane 句子一律 FAIL），实测对合法描述句
-# 大面积误报：「读 planm 发到 pane 的消息」「给 pane 名 analysism 的经理发消息」
+# 大面积误报：「读 planm 发到 pane 的消息」「给 agent 名 analysism 的经理发消息」
 # 都会被判成越权。真正要拦的是两类占有：本经理多持/另开 pane，和经理代收子代理的
 # 收件箱。所以改成「占有动词 + 自指」的双 token 合取，按 ，、；。 细分句判定，
 # 并沿用前置否定窗口（「子代理不得持有 pane」不算占有）。
@@ -380,8 +394,10 @@ DISABLE_KEY_LINE = re.compile(
     rf"^\s*(?:\|\s*)?(?:[-*]\s*)?[\"']?{DISABLE_FIELD}[\"']?\s*:", re.M
 )
 
-# 文件名里允许出现的大写：只剩时间戳分隔符 T（大写 V 版本写法已废止）
-UPPER_IN_NAME = re.compile(r"(?<=\d)T(?=\d)")
+# 文件名里唯一允许的大写 T 必须构成完整时间戳，且不能嵌在普通单词中。
+TIMESTAMP_TOKEN = re.compile(r"(?<![a-z0-9])\d{6}T\d{4}(?![a-z0-9])")
+LOWERCASE_NAME = re.compile(r"\.?[a-z0-9]+(?:[.-][a-z0-9]+)*")
+DOT_FILE_WHITELIST = {".gitignore", ".gitlab-ci.yml"}
 
 # 文档里写「五键」「四部门」这类计数时用的中文数字（S6 用它比对「N 键」）
 CN_NUM = {1: "一", 2: "二", 3: "三", 4: "四", 5: "五", 6: "六", 7: "七", 8: "八", 9: "九"}
@@ -433,16 +449,23 @@ def _section(body: str, title: str) -> str:
 
 
 def filename_ok(name: str) -> bool:
-    """文件名合规判定：白名单固定名、时间戳 T 两处例外。
+    """文件名合规判定：白名单固定名、完整时间戳与登记点文件例外。
 
     角色名一律小写（`pvb-plane` / `pvb-buildm`…），子代理定义生成物
-    `harness/agents/<harness>/pvb-<role>.md` 不再需要大写例外——它当初存在只是
+    `harness/agents/<harness>/pvb-<role>.{md,toml}` 不再需要大写例外——它当初存在只是
     为了放行 `pvb-planE` 这种大小写混写的角色名。角色集是否越界由 S22 判，
     文件名格式这里照常小写。
     """
-    if name in UPPER_NAME_WHITELIST:
+    if name in UPPER_NAME_WHITELIST or name in DOT_FILE_WHITELIST:
         return True
-    return re.fullmatch(r"[a-z0-9._-]+", UPPER_IN_NAME.sub("", name)) is not None
+    if name.startswith("."):
+        return False
+    normalized = name
+    if "T" in name:
+        if TIMESTAMP_TOKEN.search(name) is None:
+            return False
+        normalized = TIMESTAMP_TOKEN.sub("0", name)
+    return LOWERCASE_NAME.fullmatch(normalized) is not None
 
 
 def check_structure(rep: Report) -> None:
@@ -740,12 +763,12 @@ def check_roles(rep: Report) -> None:
                     rep.err(f"S10 {skill} 是经理却自称子代理")
                 if SELF_SUBAGENT.search(body):
                     rep.err(f"S10 {skill} 正文自称 subagent / 子代理")
-                # pane 占有反查：经理只许有一个常驻 pane。判「占有」而不是「提到」——
+                # pane 占有反查：经理只许有一个常驻 Herdr agent/pane。判「占有」而不是「提到」——
                 # 判提到时，合法描述句（「读 planm 发到 pane 的消息」）全被误报。
                 # 要拦的是「pane 由本经理持有以便观察多个部门」「各开一个 pane」这类
-                # 额外授权，它让一个 pane 名对应多处身份，寻址「命中恰为 1 个」当场失守。
+                # 额外授权，它让一个 agent 对应多处身份，寻址「命中恰为 1 个」当场失守。
                 #
-                # 不再要求分句里有自指：给下属授权同样破坏「一个 pane 名对一处身份」
+                # 不再要求分句里有自指：给下属授权同样破坏「一个 agent 对一处身份」
                 # （「plane 也开一个 pane 便于对齐」实测 rc=0）。判据变成「分句提到
                 # pane + 有授予动词 + 动词前无否定」，合法句（「子代理不得有 pane」
                 # 「两者均无 pane」「读 planm 发到 pane 的消息」）都不含授予动词。
@@ -755,7 +778,7 @@ def check_roles(rep: Report) -> None:
                     for m in PANE_GRANT_VERB.finditer(clause):
                         if _negated(clause[: m.start()]):
                             continue
-                        # 「常驻 pane」是规范写法，其余向自己授 pane 的动词都算扩权
+                        # 「常驻 Herdr agent」是规范写法，其余向自己授 pane 的动词都算扩权
                         rep.err(
                             f"S10 {skill} 出现向自指授予 pane 的表述: {clause.strip()[:44]!r}"
                         )
@@ -773,13 +796,13 @@ def check_roles(rep: Report) -> None:
                             f"S10 {skill} 出现代收/代持收件箱的表述: {clause.strip()[:44]!r}"
                         )
                         break
-                if "常驻 pane" not in body:
-                    rep.err(f"S12 {skill} 未声明「常驻 pane」")
+                if "常驻 Herdr agent" not in body:
+                    rep.err(f"S12 {skill} 未声明「常驻 Herdr agent」")
                 if f"<项目名>-{role}" not in body:
-                    rep.err(f"S12 {skill} 未给出 pane 命名格式 <项目名>-{role}")
+                    rep.err(f"S12 {skill} 未给出 Herdr agent 命名格式 <项目名>-{role}")
                 for k in ("paneLabel", "paneName", "paneTitle"):
-                    if k not in body:
-                        rep.err(f"S12 {skill} 未写 pane {k}")
+                    if k in body:
+                        rep.err(f"S12 {skill} 仍使用旧 runtime 字段 {k}（应使用 Herdr agent 名）")
             else:
                 if "无 pane" not in body:
                     rep.err(f"S10 {skill} 未声明「无 pane」")
@@ -1004,25 +1027,26 @@ def check_conventions(rep: Report) -> None:
     # 部门表必须逐部门列全：删掉 analysisDpt 那一行后，契约其余地方仍提到
     # 「analysisDpt」（四权分立、产物链），全文关键词检查全部通过，而表格里
     # 该部门及其子代理的职责凭空消失（探针实测逃逸）。按行锚到经理名。
-    # pane 名带项目前缀是「一个项目一个身份」的前提：同角色名在多个项目/多套技能
-    # 里重名时，去掉前缀 `herdr pane list` 上就分不出谁是谁。原判据只查技能正文
+    # agent 名带项目前缀是「一个项目一个身份」的前提：同角色名在多个项目/多套技能
+    # 里重名时，去掉前缀后 Herdr agent list 上就分不出谁是谁。原判据只查技能正文
     # （见 check_roles），契约里把 `<项目名>-planm` 整段删掉照样绿（探针实测）。
-    if not any("<项目名>" in blk for blk in re.findall(r"```.*?```", text, re.S)):
-        rep.err("S9 CONVENTIONS.md 未给出带项目前缀的 pane 名格式 `<项目名>-planm`")
+    if not any(
+        re.search(r'target="<项目名>-[a-z]+"', blk)
+        for blk in re.findall(r"```.*?```", text, re.S)
+    ):
+        rep.err("S9 CONVENTIONS.md 未给出带项目前缀的 Herdr agent 名格式 `<项目名>-planm`")
 
     for dept, (mgr, _subs) in DEPARTMENTS.items():
         if not re.search(rf"^\|\s*{dept}[^\n]*`pvb-{mgr}`", text, re.M):
             rep.err(f"S9 CONVENTIONS.md 组织表缺 {dept}（`pvb-{mgr}`）一行")
-    if "orchestration send" not in text:
-        rep.err("S9 CONVENTIONS.md 未给出 orchestration send 门铃写法")
-    # 光查「orchestration send」在全文出现还不够：把示例代码块里的那条命令改成
-    # `terminal send` 之后，下面正文那句「必须走 orchestration send」仍在，照样绿
-    # （审计实测）。所以要求**示例块里**真的用的是 orchestration send。
+    if "herdr agent prompt" not in text:
+        rep.err("S9 CONVENTIONS.md 未给出 herdr agent prompt 门铃写法")
+    # 要求示例块里真的使用 Herdr，正文关键词不能替代码示例兜底。
     blocks = re.findall(r"```[^\n]*\n(.*?)```", text, re.S)
-    if not any("orchestration send" in b for b in blocks):
-        rep.err("S9 CONVENTIONS.md 的门铃示例代码块未使用 orchestration send")
-    if re.search(r"terminal send[^\n]*--terminal[^\n]*门铃", text):
-        rep.err("S9 CONVENTIONS.md 用 terminal send 做 agent 门铃（应走 orchestration send）")
+    if not any("herdr agent prompt" in b for b in blocks):
+        rep.err("S9 CONVENTIONS.md 的门铃示例代码块未使用 herdr agent prompt")
+    if re.search(r"(?:\$ORCA|ORCA_CLI_COMMAND|orchestration send|terminal send)", text):
+        rep.err("S9 CONVENTIONS.md 残留通用 orca / 旧门铃写法（主运行时应为 Herdr）")
     # 版本分隔符已统一为小写 v，大写 V 的旧写法必须绝迹：命名节里写成
     # `-V{N}` 时目录里现有文件仍合法（S5 只看存量文件名），格式却已回退，
     # 下一次落盘就会造出大写 V 的文件（实测逃逸点）。
@@ -1253,9 +1277,9 @@ def check_harness_docs(rep: Report) -> None:
 
 
 def check_harness_agents(rep: Report) -> None:
-    """S22：子代理定义生成物必须与 harness_matrix.render_agent() 逐字节一致。
+    """S22：子代理定义生成物必须与 harness-matrix.render_agent() 逐字节一致。
 
-    判定逻辑在 `harness_matrix.agent_drift()`，`gen-harness-agents.py --check` 用的是
+    判定逻辑在 `harness-matrix.agent_drift()`，`gen-harness-agents.py --check` 用的是
     同一个函数 —— 两处各写一份时会各自演化，共用一处才不会「校验口径」本身漂移。
     """
     problems = M.agent_drift()

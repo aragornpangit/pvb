@@ -5,11 +5,11 @@
 ## 组织
 
 两块：**P&V 块**（定义需求 / 规划 / 验收，6 角色）与 **Builder 块**（构建实施，3 角色）。
-每块由若干部门组成，部门各有一位常驻 pane 经理，部门下辖执行子代理。
+每块由若干部门组成，部门各有一位常驻 Herdr agent 经理，部门下辖执行子代理。
 
 两块**不是新的权力层**，四权分立仍是底线：实现与 commit 权（Builder 块的 buildDpt）≠ 验证权（P&V 块的 verifyDpt）≠ 推送与合流权（P&V 块的 planDpt）≠ 调研与审计权（P&V 块的 analysisDpt）。任角色不得跨部门兼权。
 
-| 部门 | 经理（常驻 pane） | 子代理（无 pane） | 所属块 | 职责 |
+| 部门 | 经理（常驻 Herdr agent） | 子代理（无 pane） | 所属块 | 职责 |
 |---|---|---|---|---|
 | planDpt 规划设计 | `pvb-planm` | `pvb-plane` | P&V | 与用户 grill 澄清 → 委托调研 → 固化 spec{seq} → 拆工单派 buildDpt → **推送票分支与合流 push main** → 裁决收口 |
 | buildDpt 构建实现 | `pvb-buildm` | `pvb-builde` | Builder | 按 spec 拆票、派 builde 并行实施、核对 diff、由 builde 落 **git commit**；不 push、不 merge |
@@ -29,10 +29,10 @@
 ```
 用户 grill ─planm─→ 需求澄清（grill-with-docs / grilling）
           ─plane─→ spec 草稿（to-spec，只回报不落盘）
-          ─planm─→ 委托 analysisDpt 调研（pane 消息，不自己查）
+          ─planm─→ 委托 analysisDpt 调研（Herdr agent prompt，不自己查）
        ─analysism─→ 多 analysise 并行渠道 → research report
           ─planm─→ 综合 grill 结果与调研报告，to-spec 固化 spec{seq}（含 acc），落 docs/plan/spec/
-          ─buildm─→ to-tickets 拆工单 → 派 builde 并行实施（implement + tdd + code-review）→ commit
+          ─buildm─→ to-tickets 拆工单 → 建票分支/worktree → 派 builde 并行实施 → commit
           ─planm─→ 先推票分支 → 派 verifyDpt → PASS 后 merge 并 push main
        ─verifym─→ verifye 逐条 acc + coding standard；deploye 跑 CI/CD 并提 PR → 验证报告
 ```
@@ -55,6 +55,8 @@ docs/inbox/<role>/   经理间通信收件箱，role ∈ {planm, buildm, verifym
 
 子代理没有收件箱：经理直接派生它、它直接回报。
 
+并行实施采用 **一票一分支一 worktree**：buildm 按工单创建并记录映射，一票只派一个 builde；planm 负责推送、合流与最终回收。禁止多个 builde 共用可写 worktree。
+
 ## 文件名（唯一格式，不得自创第二种）
 
 - 通信：`{NN}-{sender}2{receiver}-{YYMMDD}T{HHMM}.md`（落 `docs/inbox/<receiver>/`）
@@ -72,53 +74,49 @@ docs/inbox/<role>/   经理间通信收件箱，role ∈ {planm, buildm, verifym
 - 点号后只允许 `acc` / `analysisreport` / `ticket` / `vrf` / `bld`。这份清单在脚本里是 `scripts/check-suite.py` 的 `RESERVED_EXTS`；新增保留字须同时改本行与 `RESERVED_EXTS`，S15 会比对二者，不一致即 FAIL。
 - `{seq}` 是 spec 序号，从 `1` 起自增、跨天不重置、作废不回收；`{M}` 是 spec 内的验收标准序号，同 spec 内自增；`{N}` 是同一身份的第 N 版。三者不可混用。
 - 时间戳用真实时间，`YYMMDD` 从年份起算（2026-12-10 → `261210`）。写错年份即视为过期件，由 verifym 判红。
-- 文件名一律 ASCII 小写，分隔只用 `-` 与 `.`。大写只有两处例外，其余任何大写都算非法名：
-  1. 固定名：`SKILL.md`、`README.md`、`CONVENTIONS.md`、`CHANGELOG.md`；
+- 文件名一律 ASCII 小写，分隔只用 `-` 与 `.`；连续点、下划线、未登记的点文件均非法。大写只有两处例外：
+  1. 固定名：`SKILL.md`、`README.md`、`CONVENTIONS.md`、`CHANGELOG.md`、`LICENSE`；
   2. 时间戳分隔符 `T`：`{YYMMDD}T{HHMM}`（如 `261210T1500`）里的 `T` 两侧必须都是数字。
-  角色名不在此列：九个技能目录与子代理定义生成物（`harness/agents/<harness>/pvb-<role>.md`）全部小写（`pvb-planm` / `pvb-plane` / `pvb-buildm` / `pvb-builde` / `pvb-verifym` / `pvb-verifye` / `pvb-deploye` / `pvb-analysism` / `pvb-analysise`），与技能 `name:` 逐字一致。
-  机检 `scripts/check-suite.py` 的 S5 按上两例实现（`UPPER_NAME_WHITELIST` 与时间戳正则）；新增例外须同时改本节与 S5。
+  固定点文件只允许 `.gitignore`、`.gitlab-ci.yml`。
+  角色名不在此列：九个技能目录与子代理定义生成物（`harness/agents/<harness>/pvb-<role>.{md,toml}`）全部小写（`pvb-planm` / `pvb-plane` / `pvb-buildm` / `pvb-builde` / `pvb-verifym` / `pvb-verifye` / `pvb-deploye` / `pvb-analysism` / `pvb-analysise`），与技能 `name:` 逐字一致。
+  机检 `scripts/check-suite.py` 的 S5 按上述固定名、时间戳与点文件白名单实现；新增例外须同时改本节与 S5。
 - 版本分隔符是小写 `v`，大写 `V` 写法已废止，出现即 FAIL。
 
 ## 通信协议（经理之间两步，缺一不可）
+
+运行时前置：Herdr 主路径必须在 Herdr-managed pane 内执行 `test "${HERDR_ENV:-}" = 1`；失败即停，不跨会话猜目标。Orca IDE 是次要兼容目标，仓库当前不提供其自动 adapter，禁止退回通用 `orca` 命令。
 
 1. **落盘**：写 `docs/inbox/<receiver>/{NN}-{sender}2{receiver}-{YYMMDD}T{HHMM}.md`，含结论、证据路径、需对方做的动作。
 2. **门铃**：用 **agent 间通道**通知收件人，不要把文字敲进对方终端输入框：
 
 ```
-ORCA=$(printenv ORCA_CLI_COMMAND || echo orca)
-$ORCA orchestration send --to term_<handle> \
-  --subject "【pvb {sender}→{receiver}】已写入 {路径}" \
-  --body "请读取上述 inbox 文件" --type handoff --json
+herdr agent prompt "<项目名>-<receiver>" \
+  "【pvb {sender}→{receiver}】已写入 {路径}；请先读取 inbox 原件再继续。" \
+  --wait --timeout 120000
 ```
 
-- `terminal send` 只用于 shell / REPL / 自己的 pane；向 agent 投递必须走 `orchestration send`。
-- handle 是 runtime-scoped：每次发送前现查，不缓存、不 dual-send 新旧 handle。查法见下。
+- 只通过 Herdr 的 `agent prompt` 向经理投递；`pane send-text` / `pane run` 只用于 shell、REPL 或明确的人工诊断。
+- agent 名是 runtime-scoped：每次发送前现查，不缓存旧名或旧 pane ID，不 dual-send。
 - 收件人必须在开工前读 inbox 原件，**不接受只凭门铃文字开工**。
 - 经理→子代理**不走 inbox**，直接派生 subagent 并把工单写进派生提示。
-- planm 委托 analysism 调研时，收件人是 pane 名 `<项目名>-analysism`（带项目前缀），不是技能名。
+- planm 委托 analysism 调研时，收件人是 Herdr agent 名 `<项目名>-analysism`（带项目前缀），不是技能名。
 
-## 寻址（现查，命中必须恰为 1 个）
+## 寻址（Herdr 现查，命中必须恰为 1 个）
 
 ```
-$ORCA terminal list --json | python3 -c '
-import json,sys
-want=sys.argv[1]
-rows=json.load(sys.stdin)["result"]["terminals"]
-hit=[r for r in rows if r.get("paneTitle")==want or r.get("label")==want]
-assert len(hit)==1, f"命中 {len(hit)} 个 {want}，先人工消歧"
-print(hit[0]["handle"])
-' <项目名>-planm
+target="<项目名>-planm"
+herdr agent get "$target"
 ```
 
-- 实测（orca `terminal list --json`）外层是 `{"id","ok","result":{"terminals":[…]}}`，**必须先取 `["result"]["terminals"]`**；直接迭代顶层会拿到 dict 的字符串键而报 `AttributeError`。
-- pane 名在 `paneTitle` 字段（herdr 侧是 `label`），不是 `title`。
-- 查的是 **pane 名**（`<项目名>-planm`），不是技能名。
-- 命中 0 个 = 对端未启动；命中 >1 个 = 命名冲突。两种都不许猜着投递。
+- Herdr 只接受唯一 live agent 名或当前承载它的 pane ID；不接受 terminal ID 或裸 agent kind。
+- 经理 agent 名必须匹配 `[a-z][a-z0-9_-]{0,31}`；因为上限 32 字符，项目前缀不能无限长。
+- `herdr agent get` 未命中 = 对端未启动；返回歧义 = 命名冲突。两种都不许猜着投递。
+- 批量发现用 `herdr agent list`，读取 `.result.agents[]` 的 `pane_id` / `terminal_id` / lifecycle 状态，不推测 ID。
 - 只读**自己的直接下属**的 pane 与屏幕，不越级。
 
 ## 外部技能
 
-本套件**引用而不 vendored**，一律按名调用；不可用时标 `[SKILL_UNAVAILABLE]` 并改直读其 `SKILL.md` 绝对路径。
+本套件**引用而不 vendored**，一律按名调用；不可用时标 `[SKILL_UNAVAILABLE]`。已知绝对路径时直读其 `SKILL.md`；`pr` 缺失时改用 `gh` / `glab`，仍不可用则 fail closed。
 
 | 技能 | 用者 | 用途 |
 |---|---|---|
@@ -135,12 +133,14 @@ print(hit[0]["handle"])
 
 ## 多 harness 子代理定义
 
-五个子代理在 claudecode / codex / pi / opencode 四家 harness 上派生，机制不同，事实集中在 `scripts/harness_matrix.py`，给人看的差异写在 `harness/<name>.md`。
+五个子代理在 codex / pi / opencode 三家核心 harness 上派生；claudecode 仅保留兼容定义。机制不同，事实集中在 `scripts/harness-matrix.py`，给人看的差异写在 `harness/<name>.md`。
 
 - 技能只在 `~/.agents/skills` 一处铺设；四家各自的额外技能目录若也放同名实体会重复登记，软链到同一实体不算重复。
-- claude / pi / opencode 的子代理定义是生成物，由 `harness_matrix.py` 的 `render_agent()` 单一来源产出，手改必漂：S21 校验矩阵与差异文档一致，S22 校验生成物逐字节等于渲染结果。**定义文件不新增任何写权**——权限仍以技能 frontmatter 的 `pane / push / merge / commit / pr` 为唯一来源，定义层只承载加载技能与回报纪律。
-- codex 没有定义目录，角色身份靠派生提示内联的技能正文承载，不生成定义文件。
-- manager 四个角色是常驻 pane，不生成子代理定义文件；给它们生成等于把「一 pane 一身份」拆成两处。
+- claude / codex / pi / opencode 的子代理定义都是生成物，由 `harness-matrix.py` 的 `render_agent()` 单一来源产出，手改必漂：S21 校验矩阵与差异文档一致，S22 校验生成物逐字节等于渲染结果。
+- codex 使用 `~/.codex/agents/*.toml` standalone custom agents；角色身份由 TOML 的 `name` / `description` / `developer_instructions` 承载。
+- manager 四个角色是常驻 Herdr agent，不生成 harness 子代理定义；Herdr agent 名是 runtime 身份，不能和技能名混用。
+
+**工具白名单不等于安全沙箱。** 只读角色仍可能通过 `Bash` 写文件；若要硬隔离，必须在 runtime 层配置 sandbox、hooks 或独立用户。本套件的 frontmatter 与 agent 定义是权责契约，不是操作系统级强制边界。
 
 ## 验证语义（verifym 与 planm 共用的判据口径）
 
@@ -156,4 +156,4 @@ print(hit[0]["handle"])
 - 不记录任何 PAT / 凭据值。
 - 不写 PRD；不另立需求文档以外的平行规格。
 - 不改他人部门目录；不 stash 他人改动；不改他人 worktree。
-- 外部技能不可用时标 `[SKILL_UNAVAILABLE]` 并改用直读其 `SKILL.md` 绝对路径，不静默跳过。
+- 外部技能不可用时标 `[SKILL_UNAVAILABLE]`：已知路径则直读其 `SKILL.md`；否则停在该步骤并报告缺失，不静默跳过。

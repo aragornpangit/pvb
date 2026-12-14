@@ -9,7 +9,7 @@
 PyYAML。把提交门依赖在可选库上，换一台机器就静默跳过校验。数据量与 YAML 契约
 等价，改法同样是「改表 + 重跑」。
 
-本表的每条事实都在本机实测过（2026-12-11），来源写在 `source` 字段里；
+本表的每条事实都在本机核对过（2026-12-14），来源写在 `source` 字段里；
 没有实测支撑的口径不进表 —— 矩阵里出现无法复现的断言，等于给文档发假绿。
 """
 
@@ -38,14 +38,13 @@ HARNESSES = {
         "cli": "codex",
         "dir_user": "~/.agents/skills",
         "subagent": {
-            # 有原生通道（multi_agent_v1 的 spawn_agent/wait_agent），但没有 agent
-            # 定义目录，也没有 config 键 —— 角色只能靠派生提示里的正文承载。
-            "kind": "prompt",
-            "dir_user": None,
+            # 0.177.4 起原生支持 standalone TOML custom agents。
+            "kind": "native",
+            "dir_user": "~/.codex/agents",
         },
         "doc": "harness/codex.md",
-        "source": "codex-cli 0.177.1：`codex debug prompt-input` 实测 r1=/home/pxy/.agents/skills；"
-        "`~/.codex/agents` 不存在、config.toml 无 agents 定义键、`codex agents` 只是会话浏览器",
+        "source": "codex-cli 0.177.4：`codex features list` 显示 multi_agent_v2 stable=true；"
+        "官方手册记载 standalone TOML custom agents（~/.codex/agents）与 [agents] 配置",
     },
     "pi": {
         "cli": "pi",
@@ -55,7 +54,7 @@ HARNESSES = {
             "dir_user": "~/.pi/agent/agents",
         },
         "doc": "harness/pi.md",
-        "source": "pi 1.9.1 + pi-subagents：`pi -p --mode json` 的 system 段实测含 9 个 pvb 技能；"
+        "source": "pi 1.10.0 + pi-subagents：`pi -p --mode json` 的 system 段实测含 9 个 pvb 技能；"
         "agent 定义 = `~/.pi/agent/agents/**/*.md`，frontmatter `inheritSkills/skills`",
     },
     "opencode": {
@@ -73,7 +72,7 @@ HARNESSES = {
 
 HARNESS_ORDER = ("claudecode", "codex", "pi", "opencode")
 
-# 只有子代理需要 agent 定义文件。四个经理是常驻 pane 角色（pane 归 runtime，
+# 只有子代理需要 agent 定义文件。四个经理是常驻 Herdr agent（runtime 身份，
 # 与 harness 正交），给它们生成 agent 文件等于把「一 pane 一身份」拆成两处身份。
 AGENT_ROLES = {
     "plane": {
@@ -120,10 +119,10 @@ EXT_SKILLS = {
     "analysise": (),
 }
 
-# 生成物目录：`harness/agents/<harness>/pvb-<role>.md`。文件名带角色原名，与技能名
+# 生成物目录：`harness/agents/<harness>/pvb-<role>.{md,toml}`。文件名带角色原名，与技能名
 # 逐字一致（角色名一律小写：`pvb-plane` / `pvb-buildm`…）—— 认不出对应技能的定义文件
 # 等于多一份身份来源。大小写不再需要例外：文件名走 S5 的通用小写规则，
-# 「这个目录里该有哪几个角色」由 S22 判（kind=prompt 的 codex 出现这种文件即判多余）。
+# 「这个目录里该有哪几个角色/后缀」由 S22 判。
 AGENT_DIR_PREFIX = "harness/agents"
 
 
@@ -132,7 +131,8 @@ def agent_dir(harness: str) -> str:
 
 
 def agent_path(harness: str, role: str) -> str:
-    return f"{agent_dir(harness)}/pvb-{role}.md"
+    suffix = ".toml" if harness == "codex" else ".md"
+    return f"{agent_dir(harness)}/pvb-{role}{suffix}"
 
 
 CLAUDE_TOOLS_RO = "Read, Grep, Glob, Bash, Skill"
@@ -147,7 +147,7 @@ def _pi_skill_list(role: str) -> str:
 
 
 def _common_body(role: str) -> list[str]:
-    """三家共用的边界要点。加载技能那一句按 harness 分开写，因为三家机制不同。
+    """四家共用的边界要点。加载技能那一句按 harness 分开写，因为机制不同。
 
     只留两条「不写就会出事」的：无 pane 资源边界（S10 呼应）、外部技能缺失时的
     兜底口径（不静默降级）。汇报线与权限以技能为准这两条本可留，但汇报线的 manager
@@ -158,8 +158,8 @@ def _common_body(role: str) -> list[str]:
     return [
         f"- 只向派发你的 `pvb-{mgr}` 回报。",
         "- 无 pane、无收件箱：不 join、不轮询、不自建工作区或 worktree。",
-        "- 外部技能不可用时标 `[SKILL_UNAVAILABLE]`，改直读其 `SKILL.md` 绝对路径，"
-        "不静默跳过。",
+        "- 外部技能不可用时标 `[SKILL_UNAVAILABLE]`；已知路径则直读其 `SKILL.md`，"
+        "否则停止并报告缺失，不静默跳过。",
     ]
 
 
@@ -227,18 +227,34 @@ def render_agent(harness: str, role: str) -> str:
             "按其中「工作流」与「边界」段行事；本文件不重述角色职责。",
             "- 子代理深度默认 1 层：你不能再派子代理，派活需求回报给经理。",
         ]
+    elif harness == "codex":
+        instructions = "\n".join(
+            [
+                f"你是 pvb-{role}。需要角色正文时读取 `pvb-{role}/SKILL.md`，"
+                "按其中「工作流」与「边界」段行事。",
+                *_common_body(role),
+            ]
+        )
+        return "\n".join(
+            [
+                f'name = "pvb-{role}"',
+                f'description = "{desc}（codex custom agent；由 pvb-{meta["manager"]} 派生）"',
+                'developer_instructions = """',
+                instructions,
+                '"""',
+                "",
+            ]
+        )
     else:
-        raise KeyError(f"harness {harness!r} 没有 agent 定义渲染（codex 走 prompt 下发）")
+        raise KeyError(f"harness {harness!r} 没有 agent 定义渲染")
 
     return "\n".join(head + body + _common_body(role)) + "\n"
 
 
 def expected_agent_files() -> dict[str, str]:
-    """{相对路径: 内容}。codex 无定义目录（kind=prompt），不产生文件。"""
+    """{相对路径: 内容}。四家 harness 都生成本地可发现的子代理定义。"""
     out: dict[str, str] = {}
     for h in HARNESS_ORDER:
-        if HARNESSES[h]["subagent"]["kind"] != "native":
-            continue
         for role in AGENT_ROLE_ORDER:
             out[agent_path(h, role)] = render_agent(h, role)
     return out

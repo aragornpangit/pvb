@@ -1,6 +1,6 @@
 # pi（pi coding agent）
 
-实测版本：`pi 1.9.1`，子代理由已装扩展 `npm:pi-subagents` 提供。
+实测版本：`pi 1.10.0`，子代理由已装扩展 `npm:pi-subagents` 提供。
 
 ## 技能
 

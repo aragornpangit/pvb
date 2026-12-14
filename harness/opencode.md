@@ -1,6 +1,6 @@
 # opencode
 
-实测版本：`opencode 2.5.1`（二进制 `/home/pxy/.opencode/bin/opencode`）。
+实测版本：`opencode 2.5.1`。
 
 ## 技能
 

@@ -20,6 +20,7 @@ CI 与交付前都应跑这条命令 —— 它比 check-suite.py 本身更能�
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import shutil
 import subprocess
 import sys
@@ -34,8 +35,8 @@ SUITE = Path("scripts/check-suite.py")
 MKDIR = "@MKDIR@"
 CREATE = "@CREATE@"
 
-# 预算超限用的填充：plane 约 2.1KB，预算 4800B，故需 >2.7KB 的增量。
-PAD = "填" * 900
+# 预算超限用的填充：plane 约 2.1KB，预算 5200B，故需 >3.1KB 的增量。
+PAD = "填" * 1100
 
 # (期望抓住它的检查项, 说明, 相对路径, 旧串, 新串)
 # 格式约定：「期望编号」必须**单独占一行**，check-suite.py 的 S14 靠这条约定数条数，
@@ -51,10 +52,10 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     ),
     (
         "S1",
-        "版本静默漂移：verifye 5.0.0 → 5.1.0（semver 仍合法）",
+        "版本静默漂移：verifye 5.1.0 → 5.1.1（semver 仍合法）",
         "pvb-verifye/SKILL.md",
-        "version: 5.0.0",
         "version: 5.1.0",
+        "version: 5.1.1",
     ),
     (
         "S1",
@@ -172,6 +173,13 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "",
         "笔记",
     ),
+    (
+        "S5",
+        "伪时间戳文件名被 S5 放行",
+        f"{CREATE}bad1T2.md",
+        "",
+        "非法文件名",
+    ),
     # ---- S6 旧品牌残留 ----
     (
         "S6",
@@ -201,15 +209,15 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "S9",
         "删掉寻址节标题（命中恰为 1 个的纪律）",
         "CONVENTIONS.md",
-        "## 寻址（现查，命中必须恰为 1 个）",
+        "## 寻址（Herdr 现查，命中必须恰为 1 个）",
         "## 寻址",
     ),
     (
         "S9",
         "门铃示例改用 terminal send",
         "CONVENTIONS.md",
-        "$ORCA orchestration send --to term_<handle>",
-        "$ORCA terminal send --to term_<handle>",
+        "herdr agent prompt \"<项目名>-<receiver>\"",
+        "terminal send \"<项目名>-<receiver>\"",
     ),
     (
         "S9",
@@ -220,7 +228,7 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     ),
     (
         "S9",
-        "委托收件人从 pane 名改成技能名",
+        "委托收件人从 Herdr agent 名改成技能名",
         "CONVENTIONS.md",
         "，不是技能名。",
         "，也可写技能名。",
@@ -292,8 +300,8 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "S9",
         "契约寻址示例去掉项目名前缀",
         "CONVENTIONS.md",
-        "' <项目名>-planm",
-        "' planm",
+        "target=\"<项目名>-planm\"",
+        "target=\"planm\"",
     ),
     # ---- S9 契约部门表 ----
     (
@@ -329,7 +337,7 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "S10",
         "经理自称 subagent",
         "pvb-planm/SKILL.md",
-        "本经理是**常驻 pane** 角色",
+        "本经理是**常驻 Herdr agent** 角色",
         "本经理是 subagent，",
     ),
     # ---- S11 部门归属与收件箱名 ----
@@ -347,13 +355,13 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "docs/inbox/buildm/",
         "docs/inbox/someone/",
     ),
-    # ---- S12 经理 pane 声明 ----
+    # ---- S12 经理 Herdr agent 声明 ----
     (
         "S12",
-        "经理漏写 paneName",
+        "经理漏写 Herdr agent 命名格式",
         "pvb-planm/SKILL.md",
-        "`paneName` / `paneTitle`",
-        "`paneTitle`",
+        "<项目名>-planm",
+        "planm",
     ),
     # ---- S13 权属 ----
     (
@@ -435,7 +443,7 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "S14",
         "README 的变异条数失真",
         "README.md",
-        "负控回归：77 组变异",
+        "负控回归：79 组变异",
         "负控回归：23 组变异",
     ),
     # ---- S15 保留字 ----
@@ -609,9 +617,23 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "",
         "extra",
     ),
+    (
+        "S22",
+        "手改 Codex custom agent 的 name",
+        "harness/agents/codex/pvb-builde.toml",
+        'name = "pvb-builde"',
+        'name = "pvb-other"',
+    ),
 ]
 
-REQUIRED_IDS = [f"S{i}" for i in range(1, 23)]
+_CHECK_SUITE_SPEC = importlib.util.spec_from_file_location(
+    "pvb_check_suite", Path(__file__).with_name("check-suite.py")
+)
+if _CHECK_SUITE_SPEC is None or _CHECK_SUITE_SPEC.loader is None:
+    raise RuntimeError("无法加载 scripts/check-suite.py")
+_CHECK_SUITE = importlib.util.module_from_spec(_CHECK_SUITE_SPEC)
+_CHECK_SUITE_SPEC.loader.exec_module(_CHECK_SUITE)
+REQUIRED_IDS = _CHECK_SUITE.CHECK_IDS
 
 
 def apply_mutation(tree: Path, path: str, old: str, new: str) -> str | None:
@@ -661,7 +683,7 @@ def check_coverage() -> list[str]:
 
 
 def check_s22_detector() -> list[str]:
-    """探针：S22 的判定函数 `harness_matrix.agent_drift()` 本身还在工作吗。
+    """探针：S22 的判定函数 `harness-matrix.agent_drift()` 本身还在工作吗。
 
     S22 的两条负控都靠改生成物/加文件触发 —— 若判定函数被改成恒返回空，
     这两条会**一起**变绿，而负控的判定是「跑机检看有没有 S22 失败行」，
@@ -670,7 +692,13 @@ def check_s22_detector() -> list[str]:
 
     探针在临时副本上跑，不动本仓；返回空 = 判定函数可信。
     """
-    import harness_matrix as M
+    matrix_spec = importlib.util.spec_from_file_location(
+        "pvb_harness_matrix", Path(__file__).with_name("harness-matrix.py")
+    )
+    if matrix_spec is None or matrix_spec.loader is None:
+        return ["S22 探针无法加载 scripts/harness-matrix.py"]
+    M = importlib.util.module_from_spec(matrix_spec)
+    matrix_spec.loader.exec_module(M)
 
     tmp = Path(tempfile.mkdtemp(prefix="pvb-s22-"))
     try:
@@ -681,8 +709,10 @@ def check_s22_detector() -> list[str]:
         victim.unlink()
         # 同一模块被 import 过一次，ROOT 指向真仓；用子进程隔离，确保读到副本的磁盘状态。
         code = (
-            "import sys, json; sys.path.insert(0, 'scripts');"
-            "import harness_matrix as M;"
+            "import importlib.util, json;"
+            "spec=importlib.util.spec_from_file_location("
+            "'pvb_harness_matrix','scripts/harness-matrix.py');"
+            "M=importlib.util.module_from_spec(spec);spec.loader.exec_module(M);"
             "print(json.dumps(M.agent_drift()))"
         )
         p = subprocess.run(
@@ -708,11 +738,11 @@ def check_broken_selflock() -> list[str]:
 
     `broken`（变异没落到树上 = 这条判据根本没被验证）曾经只打印、不参与退出码：
     一次改 CONVENTIONS 组织表加列后，S9 变异的 old 串失配，输出里写着「负控自身失效」
-    却仍打印「77/77 全部被抓住」并 rc=0 —— 与本项目「空门给绿」的历史事故同源。
+    却仍打印「79/79 全部被抓住」并 rc=0 —— 与本项目「空门给绿」的历史事故同源。
 
     光靠「人看见那行警告」不可靠，所以这里把负控**自己**当被测对象：在子进程里
     把 MUTATIONS 换成一条 old 串必然失配的变异，跑真实的 main()，断言 rc=1。
-    探针只改子进程内存里的 MUTATIONS，不碰磁盘、不影响 77 组与 S14 计数。
+    探针只改子进程内存里的 MUTATIONS，不碰磁盘、不影响 79 组与 S14 计数。
     """
     code = textwrap.dedent(
         """
@@ -736,7 +766,7 @@ def check_broken_selflock() -> list[str]:
         return []
     return [
         f"变异 old 串失配时负控仍返回 rc={p.returncode}（应为 1）——"
-        "「变异没落到树上」会被当成全绿，负控对 77 组判据的结论不可信"
+        "「变异没落到树上」会被当成全绿，负控对 79 组判据的结论不可信"
     ]
 
 
@@ -770,6 +800,9 @@ def main() -> int:
         # 0. 基线必须绿：负控自己绿，后面的「红」才有意义
         base = tmp / "baseline"
         shutil.copytree(ROOT, base, ignore=shutil.ignore_patterns(".git", "__pycache__"))
+        cache = base / ".ruff_cache"
+        cache.mkdir()
+        (cache / "CACHEDIR.TAG").write_text("cache", encoding="utf-8")
         rc, out = run_suite(base)
         if rc != 0:
             print("FAIL 基线不绿，负控无从判定。机检输出：")
@@ -807,7 +840,7 @@ def main() -> int:
                 print(f"  - {b}")
         # broken 必须让整条命令变红：变异没落到树上 = 这条判据根本没被验证，
         # 与「逃逸」等价（同一类假绿）。只打印不返错时，一条 old 串失配就会被
-        # 「77/77 全部被抓住」的结论盖过去 —— 那正是这套负控要防的空门给绿。
+        # 「79/79 全部被抓住」的结论盖过去 —— 那正是这套负控要防的空门给绿。
         if escaped or broken:
             print(
                 f"结论：FAIL —— 逃逸 {len(escaped)} 组、负控自身失效 {len(broken)} 组，"
