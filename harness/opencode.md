@@ -8,7 +8,7 @@
 - **`~/.opencode/skills` 也参与发现**（2.5.1 实测：`opencode api GET /api/skill` 报出的 pvb 技能路径落在该目录）。旧版「该目录不是发现根」的说法已过期。本套件仍只铺 `~/.agents/skills` 一处；两处指向同一实体不会冲突，但不要各放一份不同内容。
 - 技能 ID 由**路径**派生（`<source>/pvb-planm/SKILL.md` → `pvb-planm`），frontmatter 的 `name` 只是展示名。
 - 调用：模型侧 `skill({id: "pvb-<role>"})`；人工侧 `@pvb-<role>`，**仅当整条消息就是一个提及**时注入（带附加文本则 `skills=[]`）。
-- 核对通道：`opencode api GET /api/skill`（不带 `--server`）返回全部已发现技能的 `{id, name, path, content}`；`opencode debug agents` 只列内置 agent，**不能**用来验证技能或自定义 agent 是否被发现。
+- 核对通道：`opencode api GET /api/skill`（不带 `--server`）返回全部已发现技能；`opencode debug agents` 会列出内置和已加载的自定义 agent，可用于核对 `pvb-*` 定义。
 
 ## 子代理
 

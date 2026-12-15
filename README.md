@@ -67,36 +67,35 @@ python3 scripts/gen-harness-agents.py --write   # 改矩阵/渲染函数后重�
 python3 scripts/gen-harness-agents.py --check   # 只比对
 ```
 
-差异文档里的「实测版本」随 CLI 升级而漂移：S21 把矩阵 `source` 的版本锚进文档，改版本必须两处同步。最近一次核对（2026-12-14）：claude 沿用 2.1.345 的历史实测 / codex 0.177.4 / pi 1.10.0 / opencode 2.5.1。
+差异文档里的「实测版本」随 CLI 升级而漂移：S21 把矩阵 `source` 的版本锚进文档，改版本必须两处同步。最近一次核对（2026-12-15）：claude 2.1.347 / codex 0.177.4 / pi 1.10.0 / opencode 2.5.1。
 
 ## npx skills 发现/试用（三家 harness；生产安装请用下一节软链法）
 
-> **⚠️ 只用于发现与试用，不要拿它做生产安装。** `skills@1.10.1` 装的是**拷贝**不是软链：
+> **⚠️ 只用于发现与试用，不要拿它做生产安装。** `skills@1.11.0` 默认装的是**拷贝**不是软链：
 > 本地改技能不会自动生效；它只装 9 份 `SKILL.md`，不装 20 个子代理定义。
 > （历史上它还多一个坑：它会把目录名强制小写化，而旧版角色名是 `pvb-planM` 这种大小写
 > 混写，小写后与 `name:` 及子代理定义的引用名不符，按名加载即断。5.0.0 起角色名原生全小写，
 > 这条冲突已消失，但上面两条仍使它不适合生产安装。）
 > 需要真正可用的安装，直接用下一节「装到本机（软链，不拷贝）」。
 
-`skills@1.10.1` 可列出/拉取本仓技能（2026-12-12 实测 `-l` 列出 9 个 `pvb-*`）：
+`skills@1.11.0` 需要 Node.js 22.20+，可列出/拉取本仓技能（2026-12-15 实测 `-l` 列出 9 个 `pvb-*`）：
 
 ```bash
-npx skills@1.10.1 add aragornpangit/pvb -l        # 只列，列出 9 个 pvb-* 技能
+npx -y skills@1.11.0 add aragornpangit/pvb -l     # 只列，列出 9 个 pvb-* 技能
 
-# 三选一下载到临时 HOME 试用——agent 键是 claude-code，不是 claudecode
+# `-g` 必须保留：否则会写当前仓库，而不是临时 HOME
 TMPHOME=$(mktemp -d)
 REPO="$(git rev-parse --show-toplevel)"
-HOME=$TMPHOME npx skills@1.10.1 add "$REPO" -a claude-code -y
-HOME=$TMPHOME npx skills@1.10.1 add "$REPO" -a opencode    -y
-HOME=$TMPHOME npx skills@1.10.1 add "$REPO" -a pi          -y
+HOME="$TMPHOME" npx -y skills@1.11.0 add "$REPO" -g -a codex -y
+find "$TMPHOME" -path '*/skills/pvb-*' -type d | sort
 ```
 
-本地路径始终从当前仓库推导；不要把某台机器上的绝对路径写进通用说明。
+agent 键是 `codex` / `opencode` / `pi`，不是技能角色名。每次只选实际要试用的一个 harness；本地路径始终从当前仓库推导。
 
 这条命令还有两个限制：
 
 1. **只装 9 份 `SKILL.md`，不装 20 个 agent 子代理定义**，也不改外部技能。缺了子代理定义时，经理派活只能靠模型临场猜。
-2. **`-y --dry-run` 仍会真的写盘**，别拿 `--dry-run` 当安全检查；试用请像上面那样用临时 `HOME`。实测输出（临时 HOME 下装 9 个）：
+2. 全局安装写入所选 agent 的技能目录；`-a codex` 实测走 universal 根 `~/.agents/skills/`。实测输出：
 
 ```
 ✓ pvb-planm (copied) → ~/.agents/skills/pvb-planm
@@ -118,15 +117,9 @@ mkdir -p ~/.agents/skills
 for s in $SKILLS; do
   ln -sfn "$SRC/$s" ~/.agents/skills/$s
 done
-for h in .claude .codex .codebuddy .opencode .hermes; do
-  mkdir -p ~/$h/skills
-  for s in $SKILLS; do
-    ln -sfn ~/.agents/skills/$s ~/$h/skills/$s
-  done
-done
 ```
 
-矩阵只覆盖 claudecode / codex / pi / opencode 四家（`scripts/harness-matrix.py`）：只有这四家实测过技能发现与子代理派生，S21 / S22 也只校验它们。`.codebuddy` 与 `.hermes` 只是额外的软链落点，**未实测、不进矩阵、不生成子代理定义**。
+矩阵只覆盖 claudecode / codex / pi / opencode 四家（`scripts/harness-matrix.py`）：只有这四家实测过技能发现与子代理派生，S21 / S22 也只校验它们。**一个实体只在 `~/.agents/skills` 铺设**；不要再向其他 harness 技能目录复制实体。
 
 pi 不需要单独落点：pi 同时扫 `~/.agents/skills/` 与 `~/.pi/agent/skills/`，两处同名会重复登记（name collision），只走 `~/.agents/skills/`。
 codex 的 `~/.codex/skills` 与 `~/.agents/skills` 同扫，注意不要在两处各放一份实体。
@@ -144,9 +137,9 @@ for s in $AGENTS; do
 done
 ```
 
-引用而不 vendored 的外部技能（`grill-with-docs` / `grilling` / `to-spec` / `to-tickets` / `implement-spec` / `implement` / `tdd` / `research` / `code-review` / `pr`）须另装。也可以用同款 npx 方式批量拉（按实际需要挑技能）：
+引用而不 vendored 的外部技能（`grill-with-docs` / `grilling` / `to-spec` / `to-tickets` / `implement-spec` / `implement` / `tdd` / `research` / `pr`）须另装。可用重复 `-s` 按实际 harness 安装：
 
-角色绑定固定为：`analysise → research`、`verifye → code-review`；`verifym` 只做结论裁决，不绑定 `code-review`。
+角色绑定固定为：`analysise → research`；叶子角色不调用会派生 reviewer 的 `code-review`，builde / verifye 使用内联 Standards / Spec 两轴清单。
 
 使用 Orca 次运行时时另装其版本匹配技能：
 
@@ -156,18 +149,19 @@ orca-ide skills installed --json
 ```
 
 ```bash
-npx skills@1.10.1 add mattpocock/skills -g -a claude-code \
-  -s 'grilling,grill-with-docs,to-spec,to-tickets,implement,implement-spec,research,code-review,tdd,pr' -y
+npx -y skills@1.11.0 add mattpocock/skills -g -a codex \
+  -s grilling -s grill-with-docs -s to-spec -s to-tickets \
+  -s implement -s implement-spec -s research -s tdd -s pr -y
 ```
 
-`-s` 是 glob，支持逗号分隔；三家 `<agent>` 键同样是 `claude-code` / `opencode` / `pi`（不是 `claudecode`）。**小写化坑对外部技能仍存在**：装到 `~/.agents/skills` 的外部技能目录名会被小写，先逐个核对落盘目录名与 `EXT_SKILLS`（`scripts/harness-matrix.py`）里的引用名一致，不一致就按名调用会失败——这是一条需要在你的环境里确认的检查，不是装完就能用。（本仓自己的 9 个技能已原生小写，不受这条影响。）
+`-s` 是 glob；多个技能必须写成重复的 `-s`，逗号分隔实测会报 `[SKILLS_NO_MATCHING_SKILLS]`。跑 Codex 就把 `-a` 换成 `codex`，跑 OpenCode / Pi 就分别换成 `opencode` / `pi`。
 
 装完**务必逐个检查落盘技能的 frontmatter**：`skills` 不会替你删 `disable-model-invocation`，带这个字段的技能只能人工 `/` 调起，子代理派生时调不到。删除后再用。
 
 装完后逐个核对：
 
 ```bash
-for s in grill-with-docs grilling to-spec to-tickets implement-spec implement tdd research code-review pr; do
+for s in grill-with-docs grilling to-spec to-tickets implement-spec implement tdd research pr; do
   test -f ~/.agents/skills/$s/SKILL.md || echo "MISSING: $s"
 done
 ```
@@ -176,13 +170,17 @@ done
 
 ## 落地到被服务项目
 
-套件自带 `CONVENTIONS.md`，装到目标项目后只需建目录骨架：
+套件自带 `CONVENTIONS.md`，目标项目必须保留一份项目级契约副本，再建目录骨架：
 
 ```bash
 cd <项目根>
+SUITE_ROOT="<套件根>"
+cp "$SUITE_ROOT/CONVENTIONS.md" CONVENTIONS.md
 mkdir -p docs/plan/spec docs/build docs/verify docs/analysis docs/handoff \
          docs/inbox/{planm,buildm,verifym,analysism}
 ```
+
+复制件是目标项目的契约快照；升级套件时先 diff 再显式更新，不静默覆盖项目定制。
 
 `docs/plan/spec/` 放被验证的 spec：planm 起草、经用户批准后落盘，是唯一写者；buildDpt / verifyDpt / analysisDpt 只读。
 子代理没有收件箱：经理直接派生它、它直接回报。
@@ -192,8 +190,8 @@ mkdir -p docs/plan/spec docs/build docs/verify docs/analysis docs/handoff \
 ## 校验
 
 ```bash
-python3 scripts/check-suite.py            # S1–S22
-python3 scripts/run-negative.py           # 负控回归：92 组变异必须全部让机检变红
+python3 scripts/check-suite.py            # S1–S23
+python3 scripts/run-negative.py           # 负控回归：97 组变异必须全部让机检变红
 python3 scripts/gen-harness-agents.py --check  # 子代理定义生成物不漂移
 ```
 
@@ -230,13 +228,13 @@ pvb-verifye/SKILL.md        验证工程师（子代理）
 pvb-deploye/SKILL.md        部署工程师（子代理，跑 CI、staging/preprod CD、提 PR）
 pvb-analysism/SKILL.md      调研分析部门经理
 pvb-analysise/SKILL.md      调研与分析工程师（子代理）
-scripts/check-suite.py         结构机检（S1–S22）
-scripts/run-negative.py        负控回归（92 组，证明机检抓得住错误）
+scripts/check-suite.py         结构机检（S1–S23）
+scripts/run-negative.py        负控回归（97 组，证明机检抓得住错误）
 scripts/harness-matrix.py      四 harness 矩阵（机器单一来源）
 scripts/gen-harness-agents.py  子代理定义生成物写盘/漂移校验
 scripts/pre-commit             提交前钩子（装到 .git/hooks/pre-commit）
 harness/<name>.md              四家 harness 的技能/子代理差异实测
-harness/agents/<name>/         claude/pi/opencode 子代理定义生成物
+harness/agents/<name>/         claudecode/codex/pi/opencode 子代理定义生成物
 ```
 
 ## 与 pab 的关系

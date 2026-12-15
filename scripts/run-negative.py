@@ -10,7 +10,7 @@
      否则负控自己会「因为没改成」而假绿）；
   3. 跑机检，断言 `rc == 1` 且失败行里出现预期检查项编号。
 
-自检：MUTATIONS 必须覆盖 REQUIRED_IDS 的每一项（S1–S22），且每个变异声明的编号必须
+自检：MUTATIONS 必须覆盖 REQUIRED_IDS 的每一项（S1–S23），且每个变异声明的编号必须
 真的存在。
 
 退出码：0 全部变异都被抓住；1 有变异逃逸或负控自身失效；2 用法错误。
@@ -52,10 +52,10 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     ),
     (
         "S1",
-        "版本静默漂移：verifye 7.0.0 → 7.0.1（semver 仍合法）",
+        "版本静默漂移：verifye 7.1.0 → 7.1.1（semver 仍合法）",
         "pvb-verifye/SKILL.md",
-        "version: 7.0.0",
-        "version: 7.0.1",
+        "version: 7.1.0",
+        "version: 7.1.1",
     ),
     (
         "S1",
@@ -105,8 +105,8 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "S3",
         "结论表私加第四档「疑似通过」",
         "pvb-verifym/SKILL.md",
-        "| FAIL | 任一 acc 的 rc 不符 / 负控不红 / 应跑未跑但可判定 |",
-        "| FAIL | 任一 acc 的 rc 不符 / 负控不红 / 应跑未跑但可判定 |\n| 疑似通过 | 大致看着像过 |",
+        "| FAIL | 任一机检 acc 的 rc 不符 / MANUAL-NEG 反向观察失败 / 负控不红 / 应跑未跑但可判定 |",
+        "| FAIL | 任一机检 acc 的 rc 不符 / MANUAL-NEG 反向观察失败 / 负控不红 / 应跑未跑但可判定 |\n| 疑似通过 | 大致看着像过 |",
     ),
     (
         "S13",
@@ -502,18 +502,18 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "S14",
         "README 的编号区间落后于脚本",
         "README.md",
-        # 必须连上下文取唯一串：README 里 S1–S22 出现两处（校验命令注释、文件清单），
-        # 用裸 "S1–S22" 时 replace(…, 1) 只改第一处，而 S14 的 findall 查两处，
+        # 必须连上下文取唯一串：README 里 S1–S23 出现两处（校验命令注释、文件清单），
+        # 用裸 "S1–S23" 时 replace(…, 1) 只改第一处，而 S14 的 findall 查两处，
         # 于是「改第二处逃逸、改第一处被抓」这个真正的覆盖点从未被这条负控测到
         # —— 抓住它的始终是第一处，理由与意图不符。
-        "check-suite.py            # S1–S22",
+        "check-suite.py            # S1–S23",
         "check-suite.py            # S1–S12",
     ),
     (
         "S14",
         "README 的变异条数失真",
         "README.md",
-        "负控回归：92 组变异",
+        "负控回归：97 组变异",
         "负控回归：23 组变异",
     ),
     # ---- S15 保留字 ----
@@ -593,13 +593,6 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     ),
     (
         "S13",
-        "planm 把 main 合流与主线推送改写成与 verifyDpt 共同执行",
-        "pvb-planm/SKILL.md",
-        "**合流与主线推送只属 planm**",
-        "**合流与主线推送由 planm 与 verifyDpt 共同执行**",
-    ),
-    (
-        "S13",
         "子代理边界改写成「自行 merge」",
         "pvb-deploye/SKILL.md",
         "- 不 push、不 merge、不打 tag、不执行生产发布、不回滚；full 模式当前票分支由 buildm 推送，lean 模式由 planm 代推；main 合流与 push main 只归 planm。本角色只提交 PR 并跑 CI 与 staging/preprod CD。",
@@ -658,10 +651,10 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     ),
     (
         "S20",
-        "verifye 工作流删掉 code-review 点名",
-        "pvb-verifye/SKILL.md",
-        "按 `code-review` 两轴检查",
-        "普通复核",
+        "verifye 被错绑会派生 reviewer 的 code-review",
+        "scripts/harness-matrix.py",
+        '"verifye": (),',
+        '"verifye": ("code-review",),',
     ),
     (
         "S20",
@@ -693,6 +686,13 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "# pi（pi coding agent）",
         "# PX（PX coding agent）",
     ),
+    (
+        "S21",
+        "Codex 派生失败时改回经理在当前 pane 自代",
+        "harness/codex.md",
+        "- 原生派生失败时按两档兜底；都不成立则标 `[AGENT_UNAVAILABLE]` 并停止，输出不得冒充子代理回报：",
+        "- 原生派生失败时经理在当前 pane 自代；都不成立则标 `[AGENT_UNAVAILABLE]` 并停止。",
+    ),
     # ---- S22 子代理定义生成物 ----
     (
         "S22",
@@ -714,6 +714,42 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "harness/agents/codex/pvb-builde.toml",
         'name = "pvb-builde"',
         'name = "pvb-other"',
+    ),
+    (
+        "S22",
+        "生成物退回目标项目不存在的裸相对 SKILL.md 路径",
+        "scripts/harness-matrix.py",
+        "不可用时读取 `~/.agents/skills/pvb-{role}/SKILL.md`。",
+        "不可用时读取 `pvb-{role}/SKILL.md`。",
+    ),
+    # ---- S23 安装契约与验收/回报语义 ----
+    (
+        "S23",
+        "临时 HOME 试用漏掉 -g，实际写入当前项目",
+        "README.md",
+        'HOME="$TMPHOME" npx -y skills@1.11.0 add "$REPO" -g -a codex -y',
+        'HOME="$TMPHOME" npx -y skills@1.11.0 add "$REPO" -a codex -y',
+    ),
+    (
+        "S23",
+        "多技能 -s 退回逗号分隔（CLI 不识别）",
+        "README.md",
+        "  -s grilling -s grill-with-docs -s to-spec -s to-tickets \\",
+        "  -s 'grilling,grill-with-docs' -s to-spec -s to-tickets \\",
+    ),
+    (
+        "S3",
+        "MANUAL PASS 条件被删回只要求机检 rc",
+        "pvb-verifym/SKILL.md",
+        "| PASS | 每条机检 acc 都真跑过且 rc 符合预期；每条 MANUAL acc 都有完整执行证据；所有负控真红 |",
+        "| PASS | 每条 acc 都真跑过且 rc 符合预期，负控真红 |",
+    ),
+    (
+        "S20",
+        "builde 把 lean 模式下的 spec 不符也回报给 buildm",
+        "pvb-builde/SKILL.md",
+        "spec 不符回报派生经理：full 模式为 `pvb-buildm`，lean 模式为 `pvb-planm`",
+        "spec 不符回报 buildm",
     ),
 ]
 
@@ -830,11 +866,11 @@ def check_broken_selflock() -> list[str]:
 
     `broken`（变异没落到树上 = 这条判据根本没被验证）曾经只打印、不参与退出码：
     一次改 CONVENTIONS 组织表加列后，S9 变异的 old 串失配，输出里写着「负控自身失效」
-    却仍打印「92/92 全部被抓住」并 rc=0 —— 与本项目「空门给绿」的历史事故同源。
+    却仍打印「全部被抓住」并 rc=0 —— 与本项目「空门给绿」的历史事故同源。
 
     光靠「人看见那行警告」不可靠，所以这里把负控**自己**当被测对象：在子进程里
     把 MUTATIONS 换成一条 old 串必然失配的变异，跑真实的 main()，断言 rc=1。
-    探针只改子进程内存里的 MUTATIONS，不碰磁盘、不影响 92 组与 S14 计数。
+    探针只改子进程内存里的 MUTATIONS，不碰磁盘、不影响正式变异与 S14 计数。
     """
     code = textwrap.dedent(
         """
@@ -858,7 +894,7 @@ def check_broken_selflock() -> list[str]:
         return []
     return [
         f"变异 old 串失配时负控仍返回 rc={p.returncode}（应为 1）——"
-        "「变异没落到树上」会被当成全绿，负控对 92 组判据的结论不可信"
+        "「变异没落到树上」会被当成全绿，负控结论不可信"
     ]
 
 
@@ -893,7 +929,7 @@ def main() -> int:
         base = tmp / "baseline"
         shutil.copytree(ROOT, base, ignore=shutil.ignore_patterns(".git", "__pycache__"))
         cache = base / ".ruff_cache"
-        cache.mkdir()
+        cache.mkdir(exist_ok=True)
         (cache / "CACHEDIR.TAG").write_text("cache", encoding="utf-8")
         rc, out = run_suite(base)
         if rc != 0:
@@ -932,7 +968,7 @@ def main() -> int:
                 print(f"  - {b}")
         # broken 必须让整条命令变红：变异没落到树上 = 这条判据根本没被验证，
         # 与「逃逸」等价（同一类假绿）。只打印不返错时，一条 old 串失配就会被
-        # 「92/92 全部被抓住」的结论盖过去 —— 那正是这套负控要防的空门给绿。
+        # 「全部被抓住」的结论盖过去 —— 那正是这套负控要防的空门给绿。
         if escaped or broken:
             print(
                 f"结论：FAIL —— 逃逸 {len(escaped)} 组、负控自身失效 {len(broken)} 组，"

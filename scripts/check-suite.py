@@ -24,6 +24,7 @@
   S20 每个角色必须点名自己该用的外部技能（删掉点名等于让 agent 临场猜用哪把工具）
   S21 四 harness 矩阵与各 harness 差异文档一致（版本、唯一安装根、子代理机制）
   S22 子代理定义生成物不漂移（与 harness-matrix.render_agent() 逐字节一致；判定实现在 harness-matrix.agent_drift()，与 gen-harness-agents.py --check 共用）
+  S23 README 的 trial 安装不得落进当前项目；多技能选择使用重复 `-s`，且默认安装只写 `~/.agents/skills`
 
 退出码：0 通过；1 有错；2 用法错误。
 """
@@ -58,7 +59,7 @@ SUBAGENTS = [s for _, subs in DEPARTMENTS.values() for s in subs]
 ROLES = MANAGERS + SUBAGENTS
 SKILLS = [f"pvb-{r}" for r in ROLES]
 
-CHECK_IDS = [f"S{i}" for i in range(1, 23)]
+CHECK_IDS = [f"S{i}" for i in range(1, 24)]
 
 SKILL_MAX_BYTES = 5200
 DECL_KEYS = ("pane", "push_ticket", "push_main", "merge", "commit", "pr")
@@ -85,15 +86,15 @@ RIGHTS = {
 # 不留痕迹，回滚/回溯时无从判断哪个版本跑过。钉成表后任何升版都必须改这两行，
 # 改动就出现在代码 diff 里，而不是悄悄改一个 SKILL.md 的第三行。
 SKILL_VERSIONS = {
-    "planm": "7.0.0",
-    "plane": "7.0.0",
-    "buildm": "7.0.0",
-    "builde": "7.0.0",
-    "verifym": "7.0.0",
-    "verifye": "7.0.0",
-    "deploye": "7.0.0",
-    "analysism": "7.0.0",
-    "analysise": "7.0.0",
+    "planm": "7.1.0",
+    "plane": "7.1.0",
+    "buildm": "7.1.0",
+    "builde": "7.1.0",
+    "verifym": "7.1.0",
+    "verifye": "7.1.0",
+    "deploye": "7.1.0",
+    "analysism": "7.1.0",
+    "analysise": "7.1.0",
 }
 
 # 外部技能绑定与角色职责是契约，必须像 RIGHTS 一样逐角色钉死。
@@ -101,9 +102,9 @@ EXPECTED_EXT_SKILLS = {
     "planm": ("grill-with-docs", "grilling", "to-spec"),
     "plane": ("to-spec",),
     "buildm": ("to-tickets", "implement-spec"),
-    "builde": ("implement", "tdd", "code-review"),
+    "builde": ("implement", "tdd"),
     "verifym": (),
-    "verifye": ("code-review",),
+    "verifye": (),
     "deploye": ("pr",),
     "analysism": ("Brave Search",),
     "analysise": ("research",),
@@ -132,11 +133,20 @@ NEG_CONTROL_ANCHORS = {
 
 # 派 verifyDpt 之前票分支必须已推；full 由 buildm 推，lean 由 planm 代推（S9/S13 校验）
 PLAN_PUSH_ORDER = "先推票分支"
+BUILDE_REPORT_ANCHOR = "spec 不符回报派生经理：full 模式为 `pvb-buildm`，lean 模式为 `pvb-planm`"
+MANUAL_PASS_ANCHOR = (
+    "| PASS | 每条机检 acc 都真跑过且 rc 符合预期；每条 MANUAL acc "
+    "都有完整执行证据；所有负控真红 |"
+)
+MANUAL_CONVENTION_ANCHOR = (
+    "- `MANUAL` 不是 PASS 豁免：必须记录执行者、步骤、预期/实际观察、"
+    "`MANUAL-NEG` 反向场景与证据路径；未执行或证据不全记 INCONCLUSIVE。"
+)
 
 # 外部技能绑定：单一来源是 `harness-matrix.EXT_SKILLS`（pi 的 agent 文件也用它生成
 # `skills:` 白名单）。删掉点名不会有任何报错——agent 照旧能干活，只是改用自己习惯的
 # 做法（不拆票、不先红后绿、不跑两轴评审），产物形态随之漂移。
-# 空元组 = 该角色不承担需要外部技能的动作（verifye / analysise）。
+# 空元组 = 该角色不承担需要外部技能的动作；当前只有 verifym。
 
 # 非技能目录：不参与 S4 的未登记目录判定
 # harness/ 是生成物目录（子代理定义 + 差异文档），不是技能，由 S21/S22 单独校验。
@@ -231,9 +241,9 @@ CANON_RULINGS = {
     "pvb-verifym/SKILL.md": [
         # 结论表三行名与判据同样载重：把「INCONCLUSIVE」改叫「待定」，表还在、
         # 语义却已不在，纯字面关键词检查抓不到。
-        "| PASS | 每条 acc 都真跑过且 rc 符合预期，负控真红 |",
-        "| FAIL | 任一 acc 的 rc 不符 / 负控不红 / 应跑未跑但可判定 |",
-        "| INCONCLUSIVE | 判据无法执行（环境缺失、acc 不可机检、一段都没真跑过）——**不得降级为 PASS** |",
+        MANUAL_PASS_ANCHOR,
+        "| FAIL | 任一机检 acc 的 rc 不符 / MANUAL-NEG 反向观察失败 / 负控不红 / 应跑未跑但可判定 |",
+        "| INCONCLUSIVE | MANUAL 未执行或证据不全 / 环境缺失 / 一段都没真跑过——**不得降级为 PASS** |",
         "应执行却跳过 = 证据缺口，记 FAIL 或 INCONCLUSIVE，不记 PASS。",
         "实现/门/测试缺陷在 full 模式直接写 `docs/inbox/buildm/`；lean 模式只向 planm 写 `dispatch-builde` 请求并异步唤醒，planm 不得重新解释或等待审批。",
         "**并行取证**：full 模式锁定 HEAD 后，一次派生 `pvb-verifye` 与 `pvb-deploye` 并并行执行",
@@ -253,6 +263,9 @@ CANON_RULINGS = {
         "收到 verifym 的缺陷 inbox 后直接追加/重开 ticket，不等待 planm 转述；spec/判据争议才停并升级 planm。",
         # 推送权不是布尔扩权：buildm 只能发布当前票分支，main 合流仍归 planm。
         "**只推当前票分支**：只能执行 `git push origin <当前票分支>`",
+    ],
+    "pvb-builde/SKILL.md": [
+        BUILDE_REPORT_ANCHOR,
     ],
     "pvb-analysise/SKILL.md": ["不判 PASS、不裁决"],
     "pvb-planm/SKILL.md": [
@@ -283,6 +296,7 @@ CANON_RULINGS = {
         "无依赖工单全部并行派发，但不设固定最低 builde 数量；并行度等于真实独立工作单元数。",
         "分析调研按需启用：仅在外部证据、技术选型或独立审计确有需要时进入 analysisDpt。",
         "被外部技能带进来的 `disable-model-invocation` 字段须先从其 frontmatter 删除",
+        MANUAL_CONVENTION_ANCHOR,
     ],
 }
 
@@ -1379,8 +1393,15 @@ def check_ext_skills(rep: Report) -> None:
                 f"S20 {skill}/SKILL.md 未点名必须使用的外部技能 {name!r}"
                 "（删点名不会报错，只会让 agent 改用自己习惯的做法）"
             )
+    builde = ROOT / "pvb-builde" / "SKILL.md"
+    if builde.is_file():
+        workflow = _section(parse_frontmatter(builde.read_text(encoding="utf-8"))[1], "工作流")
+        if BUILDE_REPORT_ANCHOR not in workflow:
+            rep.err(
+                f"S20 pvb-builde/SKILL.md 未写清 lean/full 回报对象 {BUILDE_REPORT_ANCHOR!r}"
+            )
     if not rep.errors:
-        rep.ok(f"S20 {len(required)} 个角色均点名了各自的外部技能")
+        rep.ok(f"S20 {len(required)} 个角色均点名了各自的外部技能；builde 回报线完整")
 
 
 def check_harness_docs(rep: Report) -> None:
@@ -1432,6 +1453,17 @@ def check_harness_docs(rep: Report) -> None:
                 rep.err(f"S21 {cfg['doc']} native 子代理未写定义目录 {sub['dir_user']!r}")
         elif sub["kind"] == "prompt" and "定义目录" not in text and "定义文件" not in text:
             rep.err(f"S21 {cfg['doc']} prompt 子代理未说明无定义目录")
+
+    codex_doc = ROOT / "harness/codex.md"
+    if codex_doc.is_file():
+        text = codex_doc.read_text(encoding="utf-8")
+        if "经理在当前 pane 自代" in text:
+            rep.err(
+                "S21 harness/codex.md 仍允许经理在当前 pane 自代子代理"
+                "（破坏无 pane 与跨部门隔离）"
+            )
+        if "[AGENT_UNAVAILABLE]" not in text:
+            rep.err("S21 harness/codex.md 的派生回退未要求标 [AGENT_UNAVAILABLE]")
     if not rep.errors:
         rep.ok(f"S21 四 harness 矩阵与差异文档一致（{len(M.HARNESSES)} 家）")
 
@@ -1445,8 +1477,56 @@ def check_harness_agents(rep: Report) -> None:
     problems = M.agent_drift()
     for p in problems:
         rep.err(f"S22 {p}（重跑 gen-harness-agents.py --write）")
+    for role in M.AGENT_ROLE_ORDER:
+        for harness in M.HARNESS_ORDER:
+            rendered = M.render_agent(harness, role)
+            if f"`pvb-{role}/SKILL.md`" in rendered:
+                rep.err(
+                    f"S22 {harness}/pvb-{role} 使用裸相对技能路径 "
+                    f"`pvb-{role}/SKILL.md`（目标项目 cwd 中不存在）"
+                )
     if not problems:
         rep.ok(f"S22 子代理定义生成物一致（{len(M.expected_agent_files())} 个）")
+
+
+def _code_blocks(text: str, language: str) -> list[str]:
+    return re.findall(rf"```{re.escape(language)}[^\n]*\n(.*?)```", text, re.S)
+
+
+def check_install_contract(rep: Report) -> None:
+    """S23：README 的 skills CLI 示例必须能验证，而不是拿 HOME 假隔离。"""
+    readme = ROOT / "README.md"
+    if not readme.is_file():
+        rep.err("S23 README.md 不存在，无法校验安装契约")
+        return
+    text = readme.read_text(encoding="utf-8")
+
+    for block in _code_blocks(text, "bash"):
+        for line in block.splitlines():
+            if "npx" not in line or re.search(r"\badd\b", line) is None:
+                continue
+            if re.search(r"\bHOME=", line) and " -g " not in f" {line} ":
+                rep.err(
+                    f"S23 README 的临时 HOME 安装缺 `-g`，会写入当前项目: {line.strip()!r}"
+                )
+
+    comma_skill = re.search(r"\s-s\s+['\"][^'\"\n]*,[^'\"\n]*['\"]", text)
+    if comma_skill:
+        rep.err(
+            "S23 README 把逗号分隔的 `-s` 当成可用语法"
+            f"（应重复 `-s`）: {comma_skill.group(0).strip()!r}"
+        )
+
+    if "for h in .claude .codex .codebuddy .opencode .hermes; do" in text:
+        rep.err(
+            "S23 README 默认安装仍向多个 harness 技能目录铺软链，"
+            "与「只在 ~/.agents/skills 铺设」冲突"
+        )
+    if "`skills@1.10.1`" in text:
+        rep.err("S23 README 仍把已过期的 skills@1.10.1 作为当前示例")
+
+    if not rep.errors:
+        rep.ok("S23 README 安装契约通过（临时 HOME 隔离、重复 -s、单一技能根）")
 
 
 def main() -> int:
@@ -1479,6 +1559,7 @@ def main() -> int:
     section("S20 必用技能:", check_ext_skills)
     section("S21 harness 矩阵:", check_harness_docs)
     section("S22 子代理定义生成物:", check_harness_agents)
+    section("S23 安装契约:", check_install_contract)
 
     print()
     for e in rep.errors:

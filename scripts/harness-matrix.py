@@ -31,7 +31,7 @@ HARNESSES = {
             "dir_user": "~/.claude/agents",
         },
         "doc": "harness/claudecode.md",
-        "source": "claude 2.1.345：二进制字面量 `~/.agents/skills` / `.claude/agents`；"
+        "source": "claude 2.1.347：二进制字面量 `~/.agents/skills` / `.claude/agents`；"
         "`claude --help` 有 `--agents <json-or-file>`、`--agent`",
     },
     "codex": {
@@ -81,12 +81,12 @@ AGENT_ROLES = {
         "writes_files": False,
     },
     "builde": {
-        "desc": "构建实现部门的构建工程师，按工单实施、先红后绿、由本人落 git commit",
+        "desc": "构建实现部门的构建工程师，按工单实施、先红后绿、按两轴自审并由本人落 git commit",
         "manager": "buildm",
         "writes_files": True,
     },
     "verifye": {
-        "desc": "验收发布部门的验证工程师，按 code-review 两轴检查并跑 coding standard / acc 取证",
+        "desc": "验收发布部门的验证工程师，按 Standards / Spec 两轴检查并跑 coding standard / acc 取证",
         "manager": "verifym",
         "writes_files": False,
     },
@@ -106,14 +106,14 @@ AGENT_ROLE_ORDER = ("plane", "builde", "verifye", "deploye", "analysise")
 
 # 逐角色的外部技能白名单（单一来源）。S20 用它查「技能点名在不在工作流里」，
 # pi 的 agent 文件用它生成 `skills:` —— 同一个表，避免两处各写一份。
-# 空元组 = 该角色不承担需要外部技能的动作（verifye / analysise）。
+# 空元组 = 该角色不承担需要外部技能的动作；当前只有 verifym。
 EXT_SKILLS = {
     "planm": ("grill-with-docs", "grilling", "to-spec"),
     "plane": ("to-spec",),
     "buildm": ("to-tickets", "implement-spec"),
-    "builde": ("implement", "tdd", "code-review"),
+    "builde": ("implement", "tdd"),
     "verifym": (),
-    "verifye": ("code-review",),
+    "verifye": (),
     "deploye": ("pr",),
     "analysism": ("Brave Search",),
     "analysise": ("research",),
@@ -205,8 +205,9 @@ def render_agent(harness: str, role: str) -> str:
             "",
         ]
         body = [
-            f"你是 pvb-{role}。pi 无通用 Skill 工具：需要角色正文时读取 "
-            f"`pvb-{role}/SKILL.md`，按其中「工作流」与「边界」段行事。",
+            f"你是 pvb-{role}。pi 无通用 Skill 工具：以 `skills:` 注入的 "
+            f"`pvb-{role}` 为角色正文；不可用时读取 "
+            f"`~/.agents/skills/pvb-{role}/SKILL.md`。",
             f"- `skills:` 白名单只列了 {_pi_skill_list(role)}：名单外的技能对你不存在。",
         ]
     elif harness == "opencode":
@@ -235,8 +236,8 @@ def render_agent(harness: str, role: str) -> str:
     elif harness == "codex":
         instructions = "\n".join(
             [
-                f"你是 pvb-{role}。需要角色正文时读取 `pvb-{role}/SKILL.md`，"
-                "按其中「工作流」与「边界」段行事。",
+                f"你是 pvb-{role}。优先使用 `$pvb-{role}` 技能加载角色正文；"
+                f"不可用时读取 `~/.agents/skills/pvb-{role}/SKILL.md`。",
                 *_common_body(role),
             ]
         )

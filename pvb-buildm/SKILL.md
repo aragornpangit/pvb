@@ -1,6 +1,6 @@
 ---
 name: pvb-buildm
-version: 7.0.0
+version: 7.1.0
 description: 构建实现部门经理（buildDpt）。何时使用：收到 pvb-planm 写入 docs/inbox/buildm/ 并经门铃提示的 spec{seq}，需用 to-tickets 拆工单、建票级工作区、按 implement-spec 派 builde 并行实施、核对 diff 与 commit、只推当前票分支并把远端 SHA 回报 planm 时。边界：只推当前票分支，不推 main、不 merge、不提 PR、不跑 CI/CD、不判 PASS、不顺手扩面、不代 builde 提交。
 pane: resident
 push_ticket: current

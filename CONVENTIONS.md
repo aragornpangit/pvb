@@ -129,7 +129,7 @@ herdr agent get "$target"
 - Herdr 只接受唯一 live agent 名或当前承载它的 pane ID；不接受 terminal ID 或裸 agent kind。
 - 经理 agent 名必须匹配 `[a-z][a-z0-9_-]{0,31}`；因为上限 32 字符，项目前缀不能无限长。
 - `herdr agent get` 未命中 = 对端未启动；返回歧义 = 命名冲突。两种都不许猜着投递。
-- 批量发现用 `herdr agent list`，读取 `.result.agents[]` 的 `pane_id` / `terminal_id` / lifecycle 状态，不推测 ID。
+- 批量发现用 `herdr agent list`，读取 `.result.agents[]` 的 `agent` / `pane_id` / `terminal_id` / `agent_status`，不推测 ID。
 - 只读**自己的直接下属**的 pane 与屏幕，不越级。
 
 状态件是异步里程碑记录，不承担锁或确认机制；planm 按阶段批量更新，任何人不得为等待状态确认阻塞主线。
@@ -144,11 +144,12 @@ herdr agent get "$target"
 | `to-spec` | plane / planm | lean 由 planm 直接起草；full/高风险可由 plane 起草，planm 固化 spec{seq} |
 | `to-tickets` | buildm | 把 spec 拆成带 blocking 边的工单 |
 | `implement-spec` | buildm | 按 spec + 工单编排实施 |
-| `implement` / `tdd` / `code-review` | builde | 实施、先红后绿、两轴自审 |
-| `code-review` | verifye | 对候选 diff 做 Standards / Spec 两轴检查 |
+| `implement` / `tdd` | builde | 实施、先红后绿、内联两轴自审 |
 | `research` | analysise | 按一手来源调研并把证据整理成 Markdown |
 | `pr` | deploye | 提交合并请求 |
 | Brave Search 等 MCP | analysism / analysise | 渠道检索的补充来源 |
+
+`code-review` 是会再派生 reviewer 的编排技能，不绑定给无 pane 的叶子角色；builde / verifye 使用内联 Standards / Spec 清单，避免破坏一层子代理边界。
 
 被外部技能带进来的 `disable-model-invocation` 字段须先从其 frontmatter 删除：该字段让技能只能被人工 `/` 调起，子代理派生时调不到，工作流会静默退化成「agent 自己瞎猜」。本仓技能与根级文档**不得把该字段写成 frontmatter 键**（S19 判 FAIL，`scripts/` 与 `harness/` 不在 S19 扫描范围）；S20 逐角色校验「该用的技能确实被点名」。
 
@@ -165,12 +166,12 @@ herdr agent get "$target"
 
 ## 验证语义（verifym 与 planm 共用的判据口径）
 
-- 退出码即结论：`0` PASS、`1` FAIL、`4` INCONCLUSIVE。这是**被验项目判据**的口径，与套件自检脚本 `scripts/check-suite.py` 的 `0/1/2` 工具退出码无关，不要混用。
+- 机检判据的退出码即结论：`0` PASS、`1` FAIL、`4` INCONCLUSIVE。这是**被验项目判据**的口径，与套件自检脚本 `scripts/check-suite.py` 的 `0/1/2` 工具退出码无关；`MANUAL` 不得伪造 rc。
 - 一段都没真跑过 → INCONCLUSIVE，**不得判 PASS**。
-- 每条判据必须写成「命令 + 预期退出码 + 关键读数 + 负控（反向必须红）」。
+- 机检判据写成「命令 + 预期退出码 + 关键读数 + 负控」；`MANUAL` 写成「步骤 + 预期/实际观察 + `MANUAL-NEG` 反向场景 + 证据」。
 - 负控的唯一写者：**改门/改判据的人**（通常是 builde）；verifye 只负责验证负控确实会红。
 - 验收颗粒是 spec{seq} 的 `{seq}.acc{M}`，一条 acc 一份读数，不许把多条 acc 合并成一句「已通过」。
-- 需要人工观察的项目标 `MANUAL` 并给可复现步骤，不伪装成机检。
+- `MANUAL` 不是 PASS 豁免：必须记录执行者、步骤、预期/实际观察、`MANUAL-NEG` 反向场景与证据路径；未执行或证据不全记 INCONCLUSIVE。
 
 ## 禁止项（全角色）
 

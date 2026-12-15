@@ -1,5 +1,5 @@
 ---
-description: 验收发布部门的验证工程师，按 code-review 两轴检查并跑 coding standard / acc 取证（opencode 子代理；由 pvb-verifym 派生）
+description: 验收发布部门的验证工程师，按 Standards / Spec 两轴检查并跑 coding standard / acc 取证（opencode 子代理；由 pvb-verifym 派生）
 mode: subagent
 permissions:
   - action: "*"

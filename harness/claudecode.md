@@ -1,6 +1,6 @@
 # claudecode（Claude Code CLI）
 
-实测版本：`claude 2.1.345`。
+实测版本：`claude 2.1.347`。
 
 ## 技能
 

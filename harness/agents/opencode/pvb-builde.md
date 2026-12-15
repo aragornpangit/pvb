@@ -1,5 +1,5 @@
 ---
-description: 构建实现部门的构建工程师，按工单实施、先红后绿、由本人落 git commit（opencode 子代理；由 pvb-buildm 派生）
+description: 构建实现部门的构建工程师，按工单实施、先红后绿、按两轴自审并由本人落 git commit（opencode 子代理；由 pvb-buildm 派生）
 mode: subagent
 permissions:
   - action: "*"

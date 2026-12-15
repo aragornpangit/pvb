@@ -1,6 +1,6 @@
 ---
 name: pvb-verifym
-version: 7.0.0
+version: 7.1.0
 description: 验收发布部门经理（verifyDpt）。何时使用：pvb-planm 交付已批准的 spec{seq}，需要按 {seq}.acc{M} 逐条判 PASS/FAIL/INCONCLUSIVE；full 模式派 verifye/deploye，lean 模式可直接执行只读检查。边界：不改实现、不改判据、不 merge、不 push、不提 PR；发布与回滚只交用户裁定。
 pane: resident
 push_ticket: false
@@ -19,12 +19,12 @@ pr: false
 
 ## 工作流
 
-1. **接 spec**：读 `docs/plan/spec/` 下被批准的 spec 原件与 `docs/inbox/verifym/` 派单，确认：spec 版本、被判分支与基点 SHA、acc 清单、证据落点。spec 缺 acc 或 acc 不可机检 → 退回 planm 补，**不自行补写判据**。
+1. **接 spec**：读 `docs/plan/spec/` 下被批准的 spec 原件与 `docs/inbox/verifym/` 派单，确认：spec 版本、被判分支与基点 SHA、acc 清单、证据落点。spec 缺 acc，或某条 acc 没有可执行步骤与预期读数/观察 → 退回 planm 补，**不自行补写判据**。
 2. **对齐实现**：`git diff <基点>...<被判 HEAD>` 确认待验范围确实属于指定分支与 worktree；HEAD 变了要重新确认基点，不在移动的靶子上判。
 3. **并行取证**：full 模式锁定 HEAD 后，一次派生 `pvb-verifye` 与 `pvb-deploye` 并并行执行：verifye 跑 coding standard、acc 与负控，deploye 提 PR、跑 CI 与 staging/preprod CD；禁止先等一边再派另一边。lean 模式由 verifym 直接跑只读检查，需要流水线时才派生 deploye。
-4. **逐条执行**：每条判据给 命令 / 退出码 / 关键读数。要求：
+4. **逐条执行**：机检项给命令 / 退出码 / 关键读数；`MANUAL` 项给可复核的人工证据。要求：
    - 直接取 `rc`；管道场景用 `PIPESTATUS[0]`。
-   - 需要人工观察的项目写成可复现步骤，并标 `MANUAL`，不伪装成机检。
+   - `MANUAL` 写复现步骤、预期/实际观察、执行者、证据路径与 `MANUAL-NEG` 反向场景，不伪装成机检。
    - 应执行却跳过 = 证据缺口，记 FAIL 或 INCONCLUSIVE，不记 PASS。
 5. **验负控**：spec 声明的反向用例必须真红。负控不红即判 FAIL（判据无效），并指出是判据问题还是实现问题。
 6. **交叉核对**：并行收齐 verifye 与 deploye 读数后，统一按 Standards / Spec 两轴核对 spec；外部输入缺失时明确标缺口。
@@ -37,9 +37,9 @@ pr: false
 
 | 结论 | 条件 |
 |---|---|
-| PASS | 每条 acc 都真跑过且 rc 符合预期，负控真红 |
-| FAIL | 任一 acc 的 rc 不符 / 负控不红 / 应跑未跑但可判定 |
-| INCONCLUSIVE | 判据无法执行（环境缺失、acc 不可机检、一段都没真跑过）——**不得降级为 PASS** |
+| PASS | 每条机检 acc 都真跑过且 rc 符合预期；每条 MANUAL acc 都有完整执行证据；所有负控真红 |
+| FAIL | 任一机检 acc 的 rc 不符 / MANUAL-NEG 反向观察失败 / 负控不红 / 应跑未跑但可判定 |
+| INCONCLUSIVE | MANUAL 未执行或证据不全 / 环境缺失 / 一段都没真跑过——**不得降级为 PASS** |
 
 ## 边界
 

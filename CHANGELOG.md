@@ -10,6 +10,20 @@
 `SKILL_VERSIONS`；任何升版都必须同时改那张表，否则 S1 判 FAIL —— 版本漂移必须在
 diff 里显形。
 
+## 7.1.0 — 2026-12-15
+
+- **安装契约**：`skills` 示例升级并修正临时 `HOME`、重复 `-s`、agent 落点与单一
+  `~/.agents/skills` 根；目标项目显式保留 `CONVENTIONS.md` 契约快照。
+- **可移植派生**：Codex/Pi 生成物改用技能名或 `~/.agents/skills/...`，禁止目标项目
+  不存在的裸相对 `pvb-<role>/SKILL.md`。
+- **失败回退**：Codex 原生派生失败不得由经理在当前 pane 自代，必须换 harness 或
+  标 `[AGENT_UNAVAILABLE]`。
+- **MANUAL 验收闭环**：人工项必须有执行者、步骤、预期/实际观察、`MANUAL-NEG`
+  与证据路径；缺失记 INCONCLUSIVE，不被 rc 规则错误排除。
+- **回报与清理**：builde 的 spec 争议按 full/lean 回报正确经理；同步 OpenCode、
+  Claude Code、Herdr 字段说明，删除重复负控与过期注释。
+- 九份 `SKILL.md` 与 `SKILL_VERSIONS` 同步升 7.1.0；新增 S23，负控扩到 97 组。
+
 ## 7.0.0 — 2026-12-14
 
 - **生产发布隔离**：deploye 的 CD 权限明确限定为 staging/preprod；生产发布与
