@@ -7,12 +7,12 @@
 两块：**P&V 块**（定义需求 / 规划 / 验收，6 角色）与 **Builder 块**（构建实施，3 角色）。
 每块由若干部门组成，部门各有一位常驻 Herdr agent 经理，部门下辖执行子代理。
 
-两块**不是新的权力层**，四权分立仍是底线：实现与 commit 权（Builder 块的 buildDpt）≠ 验证权（P&V 块的 verifyDpt）≠ 推送与合流权（P&V 块的 planDpt）≠ 调研与审计权（P&V 块的 analysisDpt）。任角色不得跨部门兼权。
+两块**不是新的权力层**，四权分立仍是底线：实现与票分支发布权（Builder 块的 buildDpt）≠ 验证权（P&V 块的 verifyDpt）≠ 合流与主线发布权（P&V 块的 planDpt）≠ 调研与审计权（P&V 块的 analysisDpt）。任角色不得跨部门兼权。
 
 | 部门 | 经理（常驻 Herdr agent） | 子代理（无 pane） | 所属块 | 职责 |
 |---|---|---|---|---|
-| planDpt 规划设计 | `pvb-planm` | `pvb-plane` | P&V | 与用户 grill 澄清 → 委托调研 → 固化 spec{seq} → 拆工单派 buildDpt → **推送票分支与合流 push main** → 裁决收口 |
-| buildDpt 构建实现 | `pvb-buildm` | `pvb-builde` | Builder | 按 spec 拆票、派 builde 并行实施、核对 diff、由 builde 落 **git commit**；不 push、不 merge |
+| planDpt 规划设计 | `pvb-planm` | `pvb-plane` | P&V | 与用户 grill 澄清 → 委托调研 → 固化 spec{seq} → 拆工单派 buildDpt → full 核验 buildm 已推票分支 / lean 代推 → **merge 与 push main** → 裁决收口 |
+| buildDpt 构建实现 | `pvb-buildm` | `pvb-builde` | Builder | 按 spec 拆票、派 builde 并行实施、核对 diff、由 builde 落 **git commit**、**只推当前票分支**；不推 main、不 merge |
 | verifyDpt 验收发布 | `pvb-verifym` | `pvb-verifye` / `pvb-deploye` | P&V | 按 spec{seq}.acc{M} 逐条判 PASS/FAIL/INCONCLUSIVE；**跑 testcase / CI / CD 归本部门**，PR 由 deploye 提交 |
 | analysisDpt 调研分析 | `pvb-analysism` | `pvb-analysise` | P&V | 按渠道并行调研、汇总 research report；只读审计：假修、遗漏、伪需求、处方安全洞 |
 
@@ -23,25 +23,25 @@
 - lean 下 builde 直接向 planm 回报；只有多票拆解、并行工作区协调或 diff 批量核对确有需要时才启用 buildm。
 - 分析调研按需启用：仅在外部证据、技术选型或独立审计确有需要时进入 analysisDpt。
 
-四权分立（每个部门独占一权，任角色不得跨部门兼权）：**实现与 commit 权**（buildDpt：builde 改代码并落 commit、buildm 核对）≠ **验证权**（verifyDpt：verifye 出一手读数、verifym 据读数判 PASS/FAIL、deploye 跑 CI/CD 并提 PR）≠ **推送与合流权**（planDpt：planm 推票分支、merge 并推 main）≠ **调研与审计权**（analysisDpt：analysise 只读出证）。
+四权分立（每个部门独占一权，任角色不得跨部门兼权）：**实现与票分支发布权**（buildDpt：builde 改代码并落 commit、buildm 核对并只推当前票分支）≠ **验证权**（verifyDpt：verifye 出一手读数、verifym 据读数判 PASS/FAIL、deploye 跑 CI 与 staging/preprod CD 并提 PR）≠ **合流与主线发布权**（planDpt：planm 在 PASS 后 merge 并推 main）≠ **调研与审计权**（analysisDpt：analysise 只读出证）。
 
-写操作归属：**git commit** 归 `pvb-builde`（buildDpt 子代理），`pvb-buildm` 核对 diff 后放行；**push（票分支与 main）与 merge 合流**只归 `pvb-planm`；**PR 提交、CI/CD 执行**只归 `pvb-deploye`（verifyDpt 子代理）。buildDpt 不 push、不 merge；planDpt 不跑流水线。发布、回滚、删共享分支不属任何角色，只出清单交用户裁定。
+写操作归属：**git commit** 归 `pvb-builde`（buildDpt 子代理），`pvb-buildm` 核对 diff 后放行；`push_ticket` 在 full 模式只归 buildm 的当前票分支，lean 模式由 planm 兜底；`push_main` 与 main 合流只归 planm；**PR 提交、CI、staging/preprod CD** 只归 deploye。生产发布、回滚、删共享分支不属任何角色，只出清单交用户裁定。
 
-权属矩阵是机器可校验的：每个 `SKILL.md` 的 frontmatter 用 `pane` / `push` / `merge` / `commit` / `pr` 五键声明，取值与 `scripts/check-suite.py` 的 `RIGHTS` 表逐角色比对；正文表述与声明不一致即 FAIL。**声明与实现由同一处期望值校验，不靠字符串黑名单。**
+权属矩阵是机器可校验的：每个 `SKILL.md` 的 frontmatter 用 `pane` / `push_ticket` / `push_main` / `merge` / `commit` / `pr` 六键声明。`push_ticket` 取 `false` / `current` / `lean_fallback`，`push_main` 取布尔值；取值与 `scripts/check-suite.py` 的 `RIGHTS` 表逐角色比对，正文表述与声明不一致即 FAIL。**声明与实现由同一处期望值校验，不靠字符串黑名单。**
 
-时序：**先推票分支**，再由 verifyDpt 取托管 CI 证据。托管 CI 与 PR 都按已推送的分支触发，票分支留在本地时远端无 ref 可跑 —— planm 派 verifyDpt 之前，`git push` 票分支这一步必须先做完；verifym 只在本地跑 testcase 时，CI 读数记为待补项，不得据本地门判 PASS。
+时序：**先推票分支**，再由 verifyDpt 取托管 CI 证据。托管 CI 与 PR 都按已推送的分支触发；full 模式由 buildm 推当前票分支，lean 模式由 planm 代推。远端 ref 未就绪时不得派 verifyDpt；verifym 只在本地跑 testcase 时，CI 读数记为待补项，不得据本地门判 PASS。
 
 ## 产物链（spec 驱动，单向）
 
 ```
 用户 grill ─planm─→ 需求澄清（grill-with-docs / grilling）
-          ─plane─→ spec 草稿（to-spec，只回报不落盘）
+          ─plane─→ full/高风险按需起草 spec 草稿（to-spec，只回报不落盘）
           ─planm─→ 按需委托 analysisDpt 调研（Herdr agent prompt，不自己查）
        ─analysism─→ 多 analysise 并行渠道 → research report
           ─planm─→ 综合 grill 结果与调研报告，to-spec 固化 spec{seq}（含 acc），落 docs/plan/spec/
-          ─buildm─→ to-tickets 拆工单 → 建票分支/worktree → 派 builde 并行实施 → commit
-          ─planm─→ 先推票分支 → 派 verifyDpt → PASS 后 merge 并 push main
-       ─verifym─→ verifye 逐条 acc + coding standard；deploye 跑 CI/CD 并提 PR → 验证报告
+          ─buildm─→ to-tickets 拆工单 → 建票分支/worktree → 派 builde 并行实施 → commit → 只推当前票分支
+          ─planm─→ 核验远端票分支（lean 代推）→ 派 verifyDpt → PASS 后 merge 并 push main
+       ─verifym─→ 并行派生 verifye（acc + coding standard）与 deploye（CI + PR + staging/preprod CD）→ 验证报告
 ```
 
 产品规格只保存为 spec 文档，**不写 PRD**。spec 的验收标准编码为 `{seq}.acc{M}-v{N}`，写在 spec 正文，不另立文件。
@@ -56,7 +56,7 @@
 docs/plan/           planm 唯一写：spec、计划、状态、worktrees.tsv
 docs/plan/spec/      spec 本体（唯一写者 planm；其余角色只读）
 docs/build/          buildm 唯一写：工单、实施记录
-docs/verify/         verifym 唯一写：验证报告、CI/CD 证据
+docs/verify/         verifym 唯一写：验证报告、CI/PR/CD 原始证据；verifye/deploye 只回报
 docs/analysis/       analysism 唯一写：调研报告、审计报告
 docs/handoff/        跨会话交接：经理各自写自己的 `handoff-{role}-{YYYY-MM-DD}.md`；子代理不写
 docs/inbox/<role>/   经理间通信收件箱，role ∈ {planm, buildm, verifym, analysism}
@@ -64,7 +64,7 @@ docs/inbox/<role>/   经理间通信收件箱，role ∈ {planm, buildm, verifym
 
 子代理没有收件箱：经理直接派生它、它直接回报。
 
-并行实施采用 **一票一分支一 worktree**：buildm 按工单创建并记录映射，一票只派一个 builde；planm 负责推送、合流与最终回收。禁止多个 builde 共用可写 worktree。
+并行实施采用 **一票一分支一 worktree**：buildm 按工单创建并记录映射，一票只派一个 builde，并只推当前票分支；planm 负责 main 合流与最终回收，lean 模式没有 buildm 时由 planm 代推当前票分支。禁止多个 builde 共用可写 worktree。
 
 ## 文件名（唯一格式，不得自创第二种）
 
@@ -141,7 +141,7 @@ herdr agent get "$target"
 | 技能 | 用者 | 用途 |
 |---|---|---|
 | `grill-with-docs` / `grilling` | planm | 与用户盘问澄清意图，边谈边出文档 |
-| `to-spec` | plane / planm | plane 起草 spec、planm 固化 spec{seq} |
+| `to-spec` | plane / planm | lean 由 planm 直接起草；full/高风险可由 plane 起草，planm 固化 spec{seq} |
 | `to-tickets` | buildm | 把 spec 拆成带 blocking 边的工单 |
 | `implement-spec` | buildm | 按 spec + 工单编排实施 |
 | `implement` / `tdd` / `code-review` | builde | 实施、先红后绿、两轴自审 |

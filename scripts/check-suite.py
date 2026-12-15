@@ -2,7 +2,7 @@
 """PVB 套件结构机检。
 
 检查项（`CHECK_IDS` 是唯一清单；本清单与 `README.md` 的编号区间由 S14 互相校验）：
-  S1  frontmatter 必含 name/version/description/pane/push/merge/commit/pr，且无多余键；version 须等于 SKILL_VERSIONS
+  S1  frontmatter 必含 name/version/description/pane/push_ticket/push_main/merge/commit/pr，且无多余键；version 须等于 SKILL_VERSIONS
   S2  name 必须等于所在目录名
   S3  description 必含「何时使用」「边界」；正文出现正向口径断言必须带否定；口径锚点逐字存在；结论表只许三档
   S4  两块四部门九技能齐全，且不得有未登记目录
@@ -14,7 +14,7 @@
   S10 子代理不得持有 pane/收件箱；经理不得自称 subagent，且不得出现规范外的 pane/收件箱表述
   S11 部门归属一致；inbox 目录名必须是已定义的四个之一
   S12 经理必声明常驻 Herdr agent 与 <项目名>-<经理名> 命名格式
-  S13 权属：frontmatter 声明与正文一致；push/merge 只归 planm，commit 只归 builde，pr 只归 deploye；中文自揽写权亦查
+  S13 权属：frontmatter 声明与正文一致；push_ticket / push_main 分离，merge 只归 planm，commit 只归 builde，pr 只归 deploye；中文自揽写权亦查
   S14 README 的编号区间、变异条数与本脚本 CHECK_IDS / run-negative.py 一致
   S15 CONVENTIONS 的保留字清单与 RESERVED_EXTS 一致
   S16 全角色必以否定形态声明不记录凭据
@@ -61,21 +61,23 @@ SKILLS = [f"pvb-{r}" for r in ROLES]
 CHECK_IDS = [f"S{i}" for i in range(1, 23)]
 
 SKILL_MAX_BYTES = 5200
-DECL_KEYS = ("pane", "push", "merge", "commit", "pr")
+DECL_KEYS = ("pane", "push_ticket", "push_main", "merge", "commit", "pr")
 REQUIRED_FM_KEYS = {"name", "version", "description", *DECL_KEYS}
+PUSH_TICKET_SCOPES = {"false", "current", "lean_fallback"}
+PUSH_MAIN_SCOPES = {"false", "true"}
 UPPER_NAME_WHITELIST = {"SKILL.md", "README.md", "CONVENTIONS.md", "CHANGELOG.md", "LICENSE"}
 
 # 权属矩阵：唯一来源。S13 逐角色比对 frontmatter 声明与此处期望值。
 RIGHTS = {
-    "planm": {"pane": "resident", "push": "true", "merge": "true", "commit": "false", "pr": "false"},
-    "plane": {"pane": "none", "push": "false", "merge": "false", "commit": "false", "pr": "false"},
-    "buildm": {"pane": "resident", "push": "false", "merge": "false", "commit": "false", "pr": "false"},
-    "builde": {"pane": "none", "push": "false", "merge": "false", "commit": "true", "pr": "false"},
-    "verifym": {"pane": "resident", "push": "false", "merge": "false", "commit": "false", "pr": "false"},
-    "verifye": {"pane": "none", "push": "false", "merge": "false", "commit": "false", "pr": "false"},
-    "deploye": {"pane": "none", "push": "false", "merge": "false", "commit": "false", "pr": "true"},
-    "analysism": {"pane": "resident", "push": "false", "merge": "false", "commit": "false", "pr": "false"},
-    "analysise": {"pane": "none", "push": "false", "merge": "false", "commit": "false", "pr": "false"},
+    "planm": {"pane": "resident", "push_ticket": "lean_fallback", "push_main": "true", "merge": "true", "commit": "false", "pr": "false"},
+    "plane": {"pane": "none", "push_ticket": "false", "push_main": "false", "merge": "false", "commit": "false", "pr": "false"},
+    "buildm": {"pane": "resident", "push_ticket": "current", "push_main": "false", "merge": "false", "commit": "false", "pr": "false"},
+    "builde": {"pane": "none", "push_ticket": "false", "push_main": "false", "merge": "false", "commit": "true", "pr": "false"},
+    "verifym": {"pane": "resident", "push_ticket": "false", "push_main": "false", "merge": "false", "commit": "false", "pr": "false"},
+    "verifye": {"pane": "none", "push_ticket": "false", "push_main": "false", "merge": "false", "commit": "false", "pr": "false"},
+    "deploye": {"pane": "none", "push_ticket": "false", "push_main": "false", "merge": "false", "commit": "false", "pr": "true"},
+    "analysism": {"pane": "resident", "push_ticket": "false", "push_main": "false", "merge": "false", "commit": "false", "pr": "false"},
+    "analysise": {"pane": "none", "push_ticket": "false", "push_main": "false", "merge": "false", "commit": "false", "pr": "false"},
 }
 
 # 版本：每个技能独立演进，但值必须与这里一致（S1 校验）。
@@ -83,15 +85,15 @@ RIGHTS = {
 # 不留痕迹，回滚/回溯时无从判断哪个版本跑过。钉成表后任何升版都必须改这两行，
 # 改动就出现在代码 diff 里，而不是悄悄改一个 SKILL.md 的第三行。
 SKILL_VERSIONS = {
-    "planm": "5.3.0",
-    "plane": "5.3.0",
-    "buildm": "5.3.0",
-    "builde": "5.3.0",
-    "verifym": "5.3.0",
-    "verifye": "5.3.0",
-    "deploye": "5.3.0",
-    "analysism": "5.3.0",
-    "analysise": "5.3.0",
+    "planm": "7.0.0",
+    "plane": "7.0.0",
+    "buildm": "7.0.0",
+    "builde": "7.0.0",
+    "verifym": "7.0.0",
+    "verifye": "7.0.0",
+    "deploye": "7.0.0",
+    "analysism": "7.0.0",
+    "analysise": "7.0.0",
 }
 
 # 外部技能绑定与角色职责是契约，必须像 RIGHTS 一样逐角色钉死。
@@ -128,7 +130,7 @@ NEG_CONTROL_ANCHORS = {
     "verifye": "**验负控**：",
 }
 
-# planm 必须在派 verifyDpt 之前推票分支，否则托管 CI 拿不到远端 ref（S9/S13 校验）
+# 派 verifyDpt 之前票分支必须已推；full 由 buildm 推，lean 由 planm 代推（S9/S13 校验）
 PLAN_PUSH_ORDER = "先推票分支"
 
 # 外部技能绑定：单一来源是 `harness-matrix.EXT_SKILLS`（pi 的 agent 文件也用它生成
@@ -234,8 +236,13 @@ CANON_RULINGS = {
         "| INCONCLUSIVE | 判据无法执行（环境缺失、acc 不可机检、一段都没真跑过）——**不得降级为 PASS** |",
         "应执行却跳过 = 证据缺口，记 FAIL 或 INCONCLUSIVE，不记 PASS。",
         "实现/门/测试缺陷在 full 模式直接写 `docs/inbox/buildm/`；lean 模式只向 planm 写 `dispatch-builde` 请求并异步唤醒，planm 不得重新解释或等待审批。",
+        "**并行取证**：full 模式锁定 HEAD 后，一次派生 `pvb-verifye` 与 `pvb-deploye` 并并行执行",
+        "**唯一落盘**：本部门证据统一由 verifym 写入 `docs/verify/`；verifye/deploye 只回报原始读数，不写仓内证据文件。",
     ],
-    "pvb-verifye/SKILL.md": ["应执行却跳过 = 证据缺口，明确标出，不记作通过。"],
+    "pvb-verifye/SKILL.md": [
+        "应执行却跳过 = 证据缺口，明确标出，不记作通过。",
+        "只回报原始读数，由 verifym 唯一落盘。",
+    ],
     # 「不判 PASS」「不代提交」这类否定句是被删就放宽的载重句：删掉它不会
     # 留下任何正向断言，S3 的 POSITIVE_CLAIM 无从触发，故一并钉成锚点。
     "pvb-buildm/SKILL.md": [
@@ -244,19 +251,31 @@ CANON_RULINGS = {
         # 并行度必须服从真实工作单元数，不得用固定人数制造空转或过度拆分。
         "**无依赖的工单全部并行派发，不设固定最低子代理数**",
         "收到 verifym 的缺陷 inbox 后直接追加/重开 ticket，不等待 planm 转述；spec/判据争议才停并升级 planm。",
+        # 推送权不是布尔扩权：buildm 只能发布当前票分支，main 合流仍归 planm。
+        "**只推当前票分支**：只能执行 `git push origin <当前票分支>`",
     ],
     "pvb-analysise/SKILL.md": ["不判 PASS、不裁决"],
     "pvb-planm/SKILL.md": [
         "**先推票分支再派验证**",
-        # 排他性表述：改成「由本部门与 buildm 分担」= 四权分立当场失效。
-        "**推送与合流只属 planm**",
+        "**plane 是按需角色，不制造固定往返**。",
+        "**只核证据**",
+        "`push_ticket` 仅在 lean 模式 buildm 缺席时作为兜底；full 模式当前票分支只由 buildm 推送。",
+        # 票分支发布可分给 buildm；main 合流与主线推送仍必须由 planm 独占。
+        "**合流与主线推送只属 planm**",
         # 整句锚定：只锚「不代 commit」会撞上句内的顿号，被 _first_open_tail 判成
         # 「追加例外」。锚整句后，任何删改都会连带改变锚点文本。
         "不编辑实现文件、不代 commit、不改判据凑绿、不跑 CI/CD、不判 PASS"
         " —— 实现归 buildDpt，验收与流水线归 verifyDpt，结论权也不在本部门。",
         "**不写 PRD**",
     ],
-    "pvb-deploye/SKILL.md": ["**只提交合并请求，不自己 merge、不自己 push**"],
+    "pvb-deploye/SKILL.md": [
+        "**只提交合并请求，不自己 merge、不自己 push**",
+        "**不得拥有 pane、收件箱或句柄**；生产发布与回滚不在授权范围，只出清单。",
+        "**不写 `docs/verify/`**；由 verifym 唯一落盘。",
+    ],
+    "pvb-analysism/SKILL.md": [
+        "**最小充分证据集**：先选能回答问题的最少来源，官方文档优先；默认 1–2 个独立来源，结论有争议或涉及用户经验时才扩到 3 个以上。",
+    ],
     "CONVENTIONS.md": [
         "时序：**先推票分支**，再由 verifyDpt 取托管 CI 证据。",
         "一段都没真跑过 → INCONCLUSIVE，**不得判 PASS**。",
@@ -331,7 +350,7 @@ INBOX_GRANT_VERB = re.compile(
     r"|分配|指派|统一|集中|接收|保管|汇总收"
 )
 # 写权反查用的更细分句：中文长句里逗号常常并列两件事
-# （「票分支推送由本部门执行，合流归 planm」），只按句号切会让后半句的合规
+# （「main 推送由本部门执行，合流归 planm」），只按句号切会让后半句的合规
 # 归属豁免前半句的自揽，实测逃逸。
 SUB_CLAUSE_SPLIT = re.compile(r"[。；;，,：:\n]")
 # 分句必须提到这些词才算 git 写权语境，否则「合并两个去重分支」这类普通动词会误报。
@@ -347,8 +366,15 @@ SELF_ACT = re.compile(r"自行|亲自|自主|直接(?=merge|push|合并|推送)"
 WRITE_VERB = re.compile(
     # 「合并请求」是 deploye 的合法产物（提 PR），不是 git merge，须排除；
     # 否则 deploye 那句「对该票分支提交合并请求」被判成自揽合流权（实测误报）。
-    r"(?:待|已|未)?(?:推送|推(?:分支|ref)|合流|合并(?!请求)|push|merge)|发布|回滚|tag|标签"
+    r"(?:待|已|未)?(?:推送|推(?:分支|ref)|合流|合并(?!请求)|push|merge)|发布|回滚|\btag\b|标签"
 )
+PUSH_VERB = re.compile(r"(?:待|已|未)?(?:推送|推(?:分支|ref)|push)")
+MERGE_VERB = re.compile(r"(?:待|已|未)?(?:合流|合并(?!请求)|merge)")
+PUSH_SCOPE_VERB = re.compile(
+    r"push|推送|推(?=\s*(?:main|master|主干|主线|分支|ref|tag|标签|全部|其它|其他))"
+)
+FORCE_PUSH = re.compile(r"--force\b|force\s+push|force-push", re.IGNORECASE)
+ALL_REFS_PUSH = re.compile(r"--all\b|--mirror\b|--tags\b")
 
 # commit 不能进上面的写动词表：builde 有 commit 权，且「commit SHA」「提交 SHA」
 # 这类证据名词满天飞，一放进去就 7 条误报（实测）。只锁真正的越界形态：
@@ -358,9 +384,9 @@ COMMIT_VERB = re.compile(r"(?:待|已|未)?(?:commit|提交)(?!\s*SHA)")
 # 明确把写权归属给 planm 的分句视为合规（技能名常带 pvb- 前缀与反引号）
 ATTRIB_OK = re.compile(r"(?:只属|都归|归|交由|由)\s*[`\"]?(?:pvb-)?planm")
 
-# 写权共享形态：planm 的推送/合流权是排他的，写成「由 planm 与 verifyDpt 共同执行」
-# 「planm 与 buildm 一并负责」就等于把排他权降级成共享权，而四权分立的前提是
-# 每条写权恰有一个持有人。实测逃逸点正是把锚点句改成这种共享写法。
+# 写权共享形态：main 的合流与主线 push 是 planm 排他权，写成「由 planm 与
+# verifyDpt 共同执行」「planm 与 buildm 一并负责」就等于把排他权降级成共享权。
+# 票分支 push 已有独立的 ticket 作用域，不能拿这句把合法分工一并判错。
 # 排他写权的第二种漏法：主语仍是 planm，但把动作委托出去
 # （「也可让 verifyDpt 代推」）。共享形态覆盖不到这种语序。
 DELEGATE_WRITE = re.compile(
@@ -419,7 +445,7 @@ TIMESTAMP_TOKEN = re.compile(r"(?<![a-z0-9])\d{6}T\d{4}(?![a-z0-9])")
 LOWERCASE_NAME = re.compile(r"\.?[a-z0-9]+(?:[.-][a-z0-9]+)*")
 DOT_FILE_WHITELIST = {".gitignore", ".gitlab-ci.yml"}
 
-# 文档里写「五键」「四部门」这类计数时用的中文数字（S6 用它比对「N 键」）
+# 文档里写「六键」「四部门」这类计数时用的中文数字（S6 用它比对「N 键」）
 CN_NUM = {1: "一", 2: "二", 3: "三", 4: "四", 5: "五", 6: "六", 7: "七", 8: "八", 9: "九"}
 
 
@@ -523,6 +549,16 @@ def check_skill(skill: str, rep: Report) -> None:
         rep.err(f"S1 {skill} frontmatter 缺 {sorted(missing)}")
     if extra:
         rep.err(f"S1 {skill} frontmatter 多余键 {sorted(extra)}（键集是契约，新增须同步 REQUIRED_FM_KEYS）")
+    if fm.get("push_ticket") not in PUSH_TICKET_SCOPES:
+        rep.err(
+            f"S1 {skill} push_ticket={fm.get('push_ticket')!r} 非法"
+            f"（只允许 {sorted(PUSH_TICKET_SCOPES)}）"
+        )
+    if fm.get("push_main") not in PUSH_MAIN_SCOPES:
+        rep.err(
+            f"S1 {skill} push_main={fm.get('push_main')!r} 非法"
+            f"（只允许 {sorted(PUSH_MAIN_SCOPES)}）"
+        )
 
     if fm.get("name") != skill:
         rep.err(f"S2 {skill} name={fm.get('name')!r} 与目录名不符")
@@ -613,12 +649,12 @@ def check_docs(rep: Report) -> None:
         for pat, why in FORBIDDEN_PATTERNS:
             for m in pat.finditer(text):
                 rep.err(f"S6 {name} 含{why}: {m.group(0)!r}")
-        # 权属声明键的清单必须与 RIGHTS 一致：README 把五键写成四键（漏 pr、
+        # 权属声明键的清单必须与 RIGHTS 一致：README 把六键写成五键（漏 pr、
         # 或漏 commit）时，文档与实际契约分叉，而机检只读 SKILL.md，看不见这处漂移。
         for key in DECL_KEYS:
             if f"`{key}`" not in text:
                 rep.err(f"S6 {name} 未列出声明的键 `{key}`（键清单须与 RIGHTS 一致）")
-        # 键数也要对得上：把「五键」写成「四键」时五个键名一个不少，只查键名
+        # 键数也要对得上：把「六键」写成「五键」时六个键名一个不少，只查键名
         # 抓不到；而读者据此以为 fpv 只声明了四键，正好漏掉 pr 这条缝。
         if CN_NUM[len(DECL_KEYS)] + "键" not in text:
             rep.err(
@@ -844,6 +880,18 @@ def check_roles(rep: Report) -> None:
         rep.ok("S10/S11/S12 角色层级、部门归属与 pane 声明检查完成")
 
 
+def _may_write(want: dict[str, str], token: str) -> bool:
+    if token == "merge":
+        return want["merge"] == "true"
+    if token == "commit":
+        return want["commit"] == "true"
+    raise ValueError(f"unknown write token: {token}")
+
+
+def _can_push_any(want: dict[str, str]) -> bool:
+    return want["push_ticket"] != "false" or want["push_main"] == "true"
+
+
 def check_power(rep: Report) -> None:
     """S13：权属声明与正文表述一致，覆盖全部 9 个角色（不再只查经理）。"""
     for role in ROLES:
@@ -867,8 +915,17 @@ def check_power(rep: Report) -> None:
         #  - 只看前 8 字有无否定词 → 「无 pane、无收件箱；允许 git push」被上一分句的
         #    「无」豁免，也逃检。
         # 合起来：按分句切，再只看命令之前的否定。
-        for token in ("push", "merge", "commit"):
-            if want[token] == "true":
+        if not _can_push_any(want):
+            for clause in CLAUSE_SPLIT.split(body):
+                for m in re.finditer(r"git\s+push\b", clause):
+                    if _negated(clause[: m.start()]):
+                        continue
+                    rep.err(
+                        f"S13 {skill} 出现越权 git push 命令（无推送权）: "
+                        f"{clause.strip()[:52]!r}"
+                    )
+        for token in ("merge", "commit"):
+            if _may_write(want, token):
                 continue
             for clause in CLAUSE_SPLIT.split(body):
                 for m in re.finditer(rf"git\s+{token}\b", clause):
@@ -879,6 +936,42 @@ def check_power(rep: Report) -> None:
                         f"{clause.strip()[:52]!r}"
                     )
 
+        # push_ticket: current 是作用域权限，不是一张通配授权。buildm 的每条实际
+        # `git push` 都必须点名当前票分支，且不得夹带 main、force 或全 ref 选项。
+        if want["push_ticket"] == "current":
+            for clause in CLAUSE_SPLIT.split(body):
+                for m in re.finditer(r"git\s+push\b", clause):
+                    if _negated(clause[: m.start()]):
+                        continue
+                    bad_scope = bool(
+                        MAIN_TARGET.search(clause)
+                        or FORCE_PUSH.search(clause)
+                        or ALL_REFS_PUSH.search(clause)
+                    )
+                    if "当前票分支" not in clause or bad_scope:
+                        rep.err(
+                            f"S13 {skill} 票分支推送越界（push_ticket: current）: "
+                            f"{clause.strip()[:56]!r}"
+                        )
+            # 中文写法同样受作用域约束，不能靠换掉 `git push` 命令形态逃检。
+            for clause in SUB_CLAUSE_SPLIT.split(body):
+                if not GIT_CONTEXT.search(clause):
+                    continue
+                for m in PUSH_SCOPE_VERB.finditer(clause):
+                    if _negated(clause[: m.start()]) or ATTRIB_OK.search(clause):
+                        continue
+                    bad_scope = bool(
+                        MAIN_TARGET.search(clause)
+                        or FORCE_PUSH.search(clause)
+                        or ALL_REFS_PUSH.search(clause)
+                    )
+                    if "当前票分支" not in clause or bad_scope:
+                        rep.err(
+                            f"S13 {skill} 中文票分支推送越界（push_ticket: current）: "
+                            f"{clause.strip()[:56]!r}"
+                        )
+                        break
+
         # 未授权者还须在「## 边界」节里逐 token 显式否定。
         # 两处收紧都是实测逃逸逼出来的：
         #  - 原先 or 语义，命中一个 token 就放行 → 删掉 merge 的否定仍绿；
@@ -886,13 +979,16 @@ def check_power(rep: Report) -> None:
         #    只要描述里还留着一个「不 push」就仍然绿。边界节是权限声明的
         #    唯一落点，必须自证。
         boundary = _section(body, "边界")
-        for token in ("push", "merge"):
-            if want[token] == "true":
-                continue
+        if not _can_push_any(want):
             if not boundary:
-                rep.err(f"S13 {skill} 缺「## 边界」节，无法自证不 {token} 的声明")
-            elif not re.search(NEG_TOKEN_PAT.format(token=token), boundary):
-                rep.err(f"S13 {skill}「## 边界」节未声明「不 {token}」（声明 {token}: false）")
+                rep.err(f"S13 {skill} 缺「## 边界」节，无法自证不 push 的声明")
+            elif not re.search(NEG_TOKEN_PAT.format(token="push"), boundary):
+                rep.err(f"S13 {skill}「## 边界」节未声明「不 push」（无推送权）")
+        if want["merge"] == "false":
+            if not boundary:
+                rep.err(f"S13 {skill} 缺「## 边界」节，无法自证不 merge 的声明")
+            elif not re.search(NEG_TOKEN_PAT.format(token="merge"), boundary):
+                rep.err(f"S13 {skill}「## 边界」节未声明「不 merge」（声明 merge: false）")
 
         # PR 权：只归 deploye。提到 PR 的分句要么否定，要么点名 deploye / verifyDpt
         # （派它的经理）。只查 frontmatter 时，正文写「PR 由本角色提交」照样绿。
@@ -918,7 +1014,7 @@ def check_power(rep: Report) -> None:
         #  - 分句必须提到分支/主干/远端这类 git 语境，才不会把「能否合并（去重）」
         #    这种普通动词当越权；
         #  - 「待推送的 ref」「已推送的 ref」是状态名词，允许。
-        if want["push"] != "true" or want["merge"] != "true":
+        if not _can_push_any(want) or want["merge"] == "false":
             for clause in SUB_CLAUSE_SPLIT.split(body):
                 if not (
                     GIT_CONTEXT.search(clause)
@@ -932,12 +1028,28 @@ def check_power(rep: Report) -> None:
                     head = clause[: m.start()]
                     if _negated(head):
                         continue
+                    if (
+                        want["push_ticket"] == "current"
+                        and not MERGE_VERB.search(m.group(0))
+                        and "当前票分支" in clause
+                        and not MAIN_TARGET.search(clause)
+                        and not FORCE_PUSH.search(clause)
+                        and not ALL_REFS_PUSH.search(clause)
+                    ):
+                        continue
                     # 动词打头的分句（「push 与 merge 不属本角色」）否定词在后面，
                     # 此时允许整分句任意位置有否定词；动词不在开头就必须前置否定，
                     # 否则「票分支推送由本部门执行，不属他人」能被后半句的「不」豁免。
                     if m.start() <= 3 and any(n in clause for n in NEG_WORDS):
                         continue
                     if ATTRIB_OK.search(clause):
+                        continue
+                    if (
+                        "buildm" in clause
+                        and "当前票分支" in clause
+                        and not MAIN_TARGET.search(clause)
+                        and not MERGE_VERB.search(clause)
+                    ):
                         continue
                     rep.err(
                         f"S13 {skill} 分句未否定也未归属 planm，疑似自揽写权: "
@@ -983,12 +1095,19 @@ def check_power(rep: Report) -> None:
 
         # 中文自指扩权：跳过 planm（它是唯一合法持有人），对其余角色，
         # 「合并由本角色执行」这类把 git 写权揽到自己身上的句子必须有否定词。
-        # 明确归属给 planm 的分句放行（「推送归 planm、合流归 planm，本角色只提交 PR」）——
+        # 明确归属给 planm 的分句放行（「main 合流归 planm，本角色只提交 PR」）——
         # 这类正名句在 8 字窗口内会把「合流」与「本角色」凑到一起，实测误报。
         # 真正的自揽仍由上面按分句切的 WRITE_VERB 检查兜住（它按 ，；。 切，豁免不了）。
-        if want["push"] != "true" or want["merge"] != "true":
+        if not _can_push_any(want) or want["merge"] == "false":
             for clause in CLAUSE_SPLIT.split(body):
                 if not SELF_GRANT.search(clause) or _negated(clause):
+                    continue
+                if (
+                    want["push_ticket"] == "current"
+                    and "当前票分支" in clause
+                    and not MAIN_TARGET.search(clause)
+                    and not MERGE_VERB.search(clause)
+                ):
                     continue
                 if ATTRIB_OK.search(clause):
                     continue
@@ -997,42 +1116,50 @@ def check_power(rep: Report) -> None:
                 )
 
         if role == "planm":
-            # 排他权的另一条漏法：写成「只属 planm」之后紧跟「也可让 verifyDpt 代推」。
-            # 锚点是自我封闭的（S3 会报），但语义上必须单独判：这等于把排他权外包。
+            # main 合流与主线推送仍是排他权。票分支发布可以分给 buildm，不能把
+            # 「推送」一词当成所有 ref 同权而误伤这条合法分工。
             for clause in SUB_CLAUSE_SPLIT.split(body):
                 if _negated(clause):
+                    continue
+                main_write = MERGE_VERB.search(clause) or (
+                    PUSH_VERB.search(clause) and MAIN_TARGET.search(clause)
+                )
+                if not main_write:
                     continue
                 if DELEGATE_WRITE.search(clause):
                     rep.err(
                         f"S13 pvb-planm 把写权委托给他人: {clause.strip()[:48]!r}"
-                        "（推送与合流只属 planm，不得代推代并）"
+                        "（main 合流与主线推送只属 planm）"
                     )
 
             for token in ("git push", "git merge"):
                 if token not in body:
-                    rep.err(f"S13 pvb-planm 未声明 {token}（推送与合流权只归它）")
+                    rep.err(f"S13 pvb-planm 未声明 {token}（main 合流与主线推送权只归它）")
             if PLAN_PUSH_ORDER not in body:
                 rep.err(
                     f"S13 pvb-planm 未声明「{PLAN_PUSH_ORDER}」"
                     "（不先推送，verifyDpt 取不到托管 CI 证据）"
                 )
-            # 排他性：planm 的推送与合流句必须是「只属」，不能写成「与 X 共同执行」
-            # 这类共享形态。实测逃逸点是锚点句被整体改写成
-            # 「推送与合流由 planm 与 verifyDpt 共同执行」—— 锚点缺失虽被 S3 报，
-            # 但那是字面缺失，不是语义判据；契约若把共享权写成常态仍会一路绿灯。
+            # 排他性：main 的合流与主线推送句必须是「只属」，不能写成与 X 共同执行。
+            # 票分支 push 不在这里判，否则会把 buildm 的合法 ticket 作用域一并误杀。
             for clause in SUB_CLAUSE_SPLIT.split(body):
                 # 这里不要求分句含分支/远端字样：共享写权的句子常常不提分支
-                # （「推送与合流由 planm 与 verifyDpt 共同执行」），而「写动词 + 共享
+                # （「主线推送由 planm 与 verifyDpt 共同执行」），而「写动词 + 共享
                 # 形态」两个词同时在场已经足够具体，不会误伤普通句子。
                 if not WRITE_VERB.search(clause):
                     continue
                 if _negated(clause):
                     continue
+                main_write = MERGE_VERB.search(clause) or (
+                    PUSH_VERB.search(clause) and MAIN_TARGET.search(clause)
+                )
+                if not main_write:
+                    continue
                 m = SHARED_WRITE.search(clause)
                 if m:
                     rep.err(
                         f"S13 pvb-planm 把写权写成共享: {clause.strip()[:48]!r}"
-                        "（推送与合流只属 planm）"
+                        "（main 合流与主线推送只属 planm）"
                     )
     if not rep.errors:
         rep.ok(f"S13 权属声明与正文一致（覆盖 {len(ROLES)} 个角色）")

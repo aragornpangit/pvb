@@ -15,10 +15,10 @@
 | verifyDpt 验收发布 | `pvb-verifym` | `pvb-verifye` · `pvb-deploye` | P&V |
 | analysisDpt 调研分析 | `pvb-analysism` | `pvb-analysise` | P&V |
 
-四权分立（一部门一权，不跨部门兼权）：实现与 commit 权（Builder 块的 buildDpt）≠ 验证权（P&V 块的 verifyDpt）≠ 推送与合流权（P&V 块的 planDpt）≠ 调研与审计权（P&V 块的 analysisDpt）。
-具体落点：`git commit` 由 builde 落、buildm 核对；票分支推送、main 的 merge 与 push 只归 planm；testcase / CI / CD 与 PR 提交归 verifyDpt（verifym 判 PASS、deploye 跑流水线并提 PR）；发布与回滚不属任何角色，只出清单交用户裁定。
+四权分立（一部门一权，不跨部门兼权）：实现与票分支发布权（Builder 块的 buildDpt）≠ 验证权（P&V 块的 verifyDpt）≠ 合流与主线发布权（P&V 块的 planDpt）≠ 调研与审计权（P&V 块的 analysisDpt）。
+具体落点：`git commit` 由 builde 落、buildm 核对并只推当前票分支；main 的 merge 与 push 只归 planm，lean 模式没有 buildm 时由 planm 代推当前票分支；testcase / CI / staging CD 与 PR 提交归 verifyDpt（verifym 判 PASS、deploye 跑流水线并提 PR）；生产发布与回滚不属任何角色，只出清单交用户裁定。
 
-这套划分不是只写在文档里：每个 `SKILL.md` 的 frontmatter 用 `pane` / `push` / `merge` / `commit` / `pr` 五键自报权限，机检拿脚本内的 `RIGHTS` 期望表逐角色比对，声明与正文表述不一致即 FAIL。
+这套划分不是只写在文档里：每个 `SKILL.md` 的 frontmatter 用 `pane` / `push_ticket` / `push_main` / `merge` / `commit` / `pr` 六键自报权限；planm 的票分支推送明确标为 lean 兜底，buildm 只允许当前票分支，主线推送只归 planm。机检拿脚本内的 `RIGHTS` 期望表逐角色比对，声明与正文表述不一致即 FAIL。
 
 ## 执行模式
 
@@ -32,12 +32,12 @@
 
 ```
 用户 grill ←planm→ 意图澄清
-   → plane 按 to-spec 起草草案（只回报、不落盘）
+   → lean/低风险由 planm 直接起草；full/高风险按需由 plane 起草草案
    → 按需委托 analysisDpt 调研 → research report（不需要则跳过）
    → planm 固化 spec{seq} 落 docs/plan/spec/（含验收标准 {seq}.acc{M}）
    → full 由 buildm 拆票派发；lean 由 planm 直接派生 builde
    → 所有真实独立工单并行实施，不设固定最低代理人数，并 commit
-   → planm 先推票分支 → verifyDpt 逐条 acc 验收 + deploye 跑 CI/CD 并提 PR
+   → full 由 buildm 先推当前票分支；lean 由 planm 代推 → verifye 验收与 deploye 的 CI/PR 并行
    → PASS 后 planm merge 并 push main
 ```
 
@@ -193,7 +193,7 @@ mkdir -p docs/plan/spec docs/build docs/verify docs/analysis docs/handoff \
 
 ```bash
 python3 scripts/check-suite.py            # S1–S22
-python3 scripts/run-negative.py           # 负控回归：86 组变异必须全部让机检变红
+python3 scripts/run-negative.py           # 负控回归：92 组变异必须全部让机检变红
 python3 scripts/gen-harness-agents.py --check  # 子代理定义生成物不漂移
 ```
 
@@ -209,7 +209,7 @@ ln -sfn ../../scripts/pre-commit .git/hooks/pre-commit
 
 ## 已知取舍
 
-机检对最要害的几句口径（结论表三行、`不得降级为 PASS`、`推送与合流只属 planm`、动态并行度、异步门铃、lean profile、`不写 PRD`、负控载重句等）用的是**脚本内硬编码的字面锚点**（`CANON_RULINGS` / `NEG_CONTROL_ANCHORS` / `CONVENTIONS_ANCHORS` / `SKILL_VERSIONS`）。改这些句子必须同步改脚本——这是有意的取舍：口径变动必须显形于 diff，代价是维护成本真实存在。
+机检对最要害的几句口径（结论表三行、`不得降级为 PASS`、`合流与主线推送只属 planm`、`只推当前票分支`、`并行取证`、`最小充分证据集`、`staging/preprod`、动态并行度、异步门铃、lean profile、`不写 PRD`、负控载重句等）用的是**脚本内硬编码的字面锚点**（`CANON_RULINGS` / `NEG_CONTROL_ANCHORS` / `CONVENTIONS_ANCHORS` / `SKILL_VERSIONS`）。改这些句子必须同步改脚本——这是有意的取舍：口径变动必须显形于 diff，代价是维护成本真实存在。
 
 `POSITIVE_CLAIM`（口径反转）仍是措辞枚举：换一种说法仍可能逃过一次，兜底靠上面的锚点。新发现逃逸时，正确做法是把它补成 `run-negative.py` 里的一条变异并修规则，而不是加宽正则。
 
@@ -227,11 +227,11 @@ pvb-buildm/SKILL.md         构建实现部门经理
 pvb-builde/SKILL.md         构建工程师（子代理）
 pvb-verifym/SKILL.md        验收发布部门经理
 pvb-verifye/SKILL.md        验证工程师（子代理）
-pvb-deploye/SKILL.md        部署工程师（子代理，跑 CI/CD、提 PR）
+pvb-deploye/SKILL.md        部署工程师（子代理，跑 CI、staging/preprod CD、提 PR）
 pvb-analysism/SKILL.md      调研分析部门经理
 pvb-analysise/SKILL.md      调研与分析工程师（子代理）
 scripts/check-suite.py         结构机检（S1–S22）
-scripts/run-negative.py        负控回归（86 组，证明机检抓得住错误）
+scripts/run-negative.py        负控回归（92 组，证明机检抓得住错误）
 scripts/harness-matrix.py      四 harness 矩阵（机器单一来源）
 scripts/gen-harness-agents.py  子代理定义生成物写盘/漂移校验
 scripts/pre-commit             提交前钩子（装到 .git/hooks/pre-commit）

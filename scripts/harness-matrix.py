@@ -91,7 +91,7 @@ AGENT_ROLES = {
         "writes_files": False,
     },
     "deploye": {
-        "desc": "验收发布部门的部署工程师，用 pr 技能提合并请求并跑 CI/CD，不 merge 不 push",
+        "desc": "验收发布部门的部署工程师，用 pr 技能提合并请求并跑 CI 与 staging/preprod CD，不 merge 不 push",
         "manager": "verifym",
         "writes_files": False,
     },

@@ -10,6 +10,39 @@
 `SKILL_VERSIONS`；任何升版都必须同时改那张表，否则 S1 判 FAIL —— 版本漂移必须在
 diff 里显形。
 
+## 7.0.0 — 2026-12-14
+
+- **生产发布隔离**：deploye 的 CD 权限明确限定为 staging/preprod；生产发布与
+  回滚必须由用户单独批准。
+- **验证目录唯一写者**：verifye/deploye 只向 verifym 回报原始证据，`docs/verify/`
+  始终由 verifym 唯一落盘，消除目录写权矛盾。
+- **推送权限拆分**：frontmatter 从单一 `push` 改为 `push_ticket` / `push_main`；
+  planm 的票分支推送明确标为 lean 兜底，buildm 只持当前票分支权限。
+- **lean 快速路径**：lean/低风险由 planm 直接起草 spec；plane 只在 full、跨模块
+  或高风险任务中按需派生。
+- **并行验证**：锁定 HEAD 后并行派生 verifye 与 deploye；本地 acc 和 CI/PR 不再
+  串联等待。
+- **门层去重**：builde 只跑定向门，buildm 复跑 ticket 门，planm 只核证据与 SHA；
+  verifym 是权威验收，merge 后再跑一次集成门。
+- **调研预算**：analysisDpt 改为最小充分证据集，官方来源优先，默认 1–2 个独立
+  来源，只有争议或用户经验问题才扩项。
+- 九份 `SKILL.md` 与 `SKILL_VERSIONS` 同步升 7.0.0；负控扩到 92 组。
+
+## 6.0.0 — 2026-12-14
+
+- **推送作用域拆分**：`pvb-buildm` 获得当前 spec 票分支的 push 权，只允许
+  `git push origin <当前票分支>`，不得 force push、推 main、其它票分支、全部 ref
+  或 tag；不得 merge。full 模式由 buildm 推送票分支并在回报中给远端 SHA。
+- **主线权保持独立**：`pvb-planm` 继续独掌 main 的 merge 与 push；lean 模式没有
+  buildm 时由 planm 代推当前票分支。buildm 不因获得票分支发布权而获得合流权。
+- **权属编码升级**：五键 frontmatter 保持不变，`push` 从布尔值改为作用域
+  `false` / `ticket` / `all`。`RIGHTS`、S13 与负控同步，新增对 buildm 推 main、
+  force push 和共享合流权的退化检测。
+- **四权重新划界**：实现与票分支发布权（buildDpt）≠ 验证权（verifyDpt）≠
+  合流与主线发布权（planDpt）≠ 调研与审计权（analysisDpt）。
+- 九份 `SKILL.md` 与 `SKILL_VERSIONS` 同步升 6.0.0。负控仍为 86 组，原
+  planm 独占票分支 push 的旧负控改为作用域越界负控。
+
 ## 5.3.0 — 2026-12-14
 
 - **外部技能绑定调整**：`pvb-analysise` 增加 `research`，按一手来源完成渠道取证；

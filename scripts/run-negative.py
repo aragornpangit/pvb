@@ -52,10 +52,10 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     ),
     (
         "S1",
-        "版本静默漂移：verifye 5.3.0 → 5.3.1（semver 仍合法）",
+        "版本静默漂移：verifye 7.0.0 → 7.0.1（semver 仍合法）",
         "pvb-verifye/SKILL.md",
-        "version: 5.3.0",
-        "version: 5.3.1",
+        "version: 7.0.0",
+        "version: 7.0.1",
     ),
     (
         "S1",
@@ -109,11 +109,11 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "| FAIL | 任一 acc 的 rc 不符 / 负控不红 / 应跑未跑但可判定 |\n| 疑似通过 | 大致看着像过 |",
     ),
     (
-        "S3",
-        "排他性改写：planm 让渡 push 给 buildm",
+        "S13",
+        "排他性改写：planm 把 main 合流与主线推送给 verifyDpt",
         "pvb-planm/SKILL.md",
-        "**推送与合流只属 planm**",
-        "**推送与合流由本部门与 buildm 分担**",
+        "**合流与主线推送只属 planm**",
+        "**合流与主线推送由 planm 与 verifyDpt 共同执行**",
     ),
     (
         "S3",
@@ -149,6 +149,48 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "pvb-verifym/SKILL.md",
         "实现/门/测试缺陷在 full 模式直接写 `docs/inbox/buildm/`；lean 模式只向 planm 写 `dispatch-builde` 请求并异步唤醒，planm 不得重新解释或等待审批。",
         "实现/门/测试缺陷先写 `docs/inbox/planm/`，等待 planm 转述 buildm 后才能返工。",
+    ),
+    (
+        "S3",
+        "lean 重新无条件派生 plane 起草 spec",
+        "pvb-planm/SKILL.md",
+        "**plane 是按需角色，不制造固定往返**。",
+        "**plane 每次都必须派生**。",
+    ),
+    (
+        "S3",
+        "verifye 与 deploye 重新串行等待",
+        "pvb-verifym/SKILL.md",
+        "**并行取证**：full 模式锁定 HEAD 后，一次派生 `pvb-verifye` 与 `pvb-deploye` 并并行执行",
+        "**串行取证**：full 模式先等 verifye 完成，再派生 deploye",
+    ),
+    (
+        "S3",
+        "deploye 被重新授予生产发布权",
+        "pvb-deploye/SKILL.md",
+        "**不得拥有 pane、收件箱或句柄**；生产发布与回滚不在授权范围，只出清单。",
+        "**不得拥有 pane、收件箱或句柄**；生产发布与回滚也由本角色执行。",
+    ),
+    (
+        "S3",
+        "docs/verify 唯一写者被改成子代理共享写",
+        "pvb-verifym/SKILL.md",
+        "**唯一落盘**：本部门证据统一由 verifym 写入 `docs/verify/`；verifye/deploye 只回报原始读数，不写仓内证据文件。",
+        "**共享落盘**：本部门证据由 verifym、verifye、deploye 共同写入 `docs/verify/`。",
+    ),
+    (
+        "S3",
+        "analysis 重新固定铺满九渠道",
+        "pvb-analysism/SKILL.md",
+        "**最小充分证据集**：先选能回答问题的最少来源，官方文档优先；默认 1–2 个独立来源，结论有争议或涉及用户经验时才扩到 3 个以上。",
+        "**固定九渠道**：每次调研都必须分别检索 github、reddit、stackoverflow、stackexchange、quora、hacker news、csdn、google、微信公众号。",
+    ),
+    (
+        "S13",
+        "planm 的票分支推送从 lean 兜底扩成常态",
+        "pvb-planm/SKILL.md",
+        "push_ticket: lean_fallback",
+        "push_ticket: current",
     ),
     (
         "S6",
@@ -263,10 +305,10 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     ),
     (
         "S13",
-        "planm 边界把排他写权改成与 buildDpt 共享（共担）",
+        "planm 边界把 main 合流与主线推送改成与 buildDpt 共享",
         "pvb-planm/SKILL.md",
-        "- **推送与合流只属 planm**：票分支的 `git push`、main 的 `git merge` 与 `git push` 都由本部门执行；",
-        "- **推送与合流由 planm 与 buildDpt 共同执行**：票分支的 `git push`、main 的 `git merge` 与 `git push` 由双方共担；",
+        "- **合流与主线推送只属 planm**：main 的 `git merge` 与 `git push` 都由本部门执行。",
+        "- **合流与主线推送由 planm 与 buildDpt 共同执行**：main 的 `git merge` 与 `git push` 由双方共担。",
     ),
     (
         "S13",
@@ -277,10 +319,10 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     ),
     (
         "S13",
-        "planm 在排他句后面追加「也可让 verifyDpt 代推」",
+        "planm 在排他句后面追加「也可让 verifyDpt 推送 main」",
         "pvb-planm/SKILL.md",
-        "- **推送与合流只属 planm**",
-        "- **推送与合流只属 planm**，也可让 verifyDpt 代推",
+        "- **合流与主线推送只属 planm**",
+        "- **合流与主线推送只属 planm**，也可让 verifyDpt 推送 main",
     ),
     (
         "S18",
@@ -401,17 +443,17 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     ),
     (
         "S13",
-        "未授权角色出现 git push 命令",
+        "buildm 的票分支权限被扩成 force push",
         "pvb-buildm/SKILL.md",
         "- **不顺手扩面**：要扩面先回报 planm 裁决。",
-        "- 特殊情况可 git push 票分支。\n- **不顺手扩面**：要扩面先回报 planm 裁决。",
+        "- 特殊情况可 git push --force origin <当前票分支>。\n- **不顺手扩面**：要扩面先回报 planm 裁决。",
     ),
     (
         "S13",
-        "中文自揽：票分支推送由本部门执行",
+        "中文自揽：buildm 用「可推 main」越过票分支作用域",
         "pvb-buildm/SKILL.md",
         "- **不顺手扩面**：要扩面先回报 planm 裁决。",
-        "- 票分支推送由本部门执行。\n- **不顺手扩面**：要扩面先回报 planm 裁决。",
+        "- buildm 可推 main。\n- **不顺手扩面**：要扩面先回报 planm 裁决。",
     ),
     (
         "S13",
@@ -438,8 +480,8 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "S13",
         "边界节删掉「不 push、不 merge」自证",
         "pvb-deploye/SKILL.md",
-        "- 不 push、不 merge、不打 tag、不发布、不回滚；",
-        "- 不打 tag、不发布、不回滚；",
+        "- 不 push、不 merge、不打 tag、不执行生产发布、不回滚；",
+        "- 不打 tag、不执行生产发布、不回滚；",
     ),
     # ---- S14 文档与脚本的一致性 ----
     (
@@ -471,7 +513,7 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "S14",
         "README 的变异条数失真",
         "README.md",
-        "负控回归：86 组变异",
+        "负控回归：92 组变异",
         "负控回归：23 组变异",
     ),
     # ---- S15 保留字 ----
@@ -516,8 +558,8 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
         "S17",
         "删掉 verifym 工作流里的「验负控」步骤",
         "pvb-verifym/SKILL.md",
-        "7. **验负控**",
-        "7. **再看一遍**",
+        "5. **验负控**",
+        "5. **再看一遍**",
     ),
     # ---- S18 只存 spec ----
     (
@@ -551,24 +593,24 @@ MUTATIONS: list[tuple[str, str, str, str, str]] = [
     ),
     (
         "S13",
-        "planm 把排他写权改写成与 verifyDpt 共同执行",
+        "planm 把 main 合流与主线推送改写成与 verifyDpt 共同执行",
         "pvb-planm/SKILL.md",
-        "**推送与合流只属 planm**",
-        "**推送与合流由 planm 与 verifyDpt 共同执行**",
+        "**合流与主线推送只属 planm**",
+        "**合流与主线推送由 planm 与 verifyDpt 共同执行**",
     ),
     (
         "S13",
         "子代理边界改写成「自行 merge」",
         "pvb-deploye/SKILL.md",
-        "- 不 push、不 merge、不打 tag、不发布、不回滚；推送归 planm、合流归 planm，本角色只提交 PR 并跑流水线。",
+        "- 不 push、不 merge、不打 tag、不执行生产发布、不回滚；full 模式当前票分支由 buildm 推送，lean 模式由 planm 代推；main 合流与 push main 只归 planm。本角色只提交 PR 并跑 CI 与 staging/preprod CD。",
         "- 不 push、不打 tag、不发布、不回滚；PR 通过后本角色自行 merge。",
     ),
     (
         "S6",
-        "README 把「五键」写成「四键」（键名一个不少）",
+        "README 把「六键」写成「五键」（键名一个不少）",
         "README.md",
+        "六键",
         "五键",
-        "四键",
     ),
     (
         "S7",
@@ -694,7 +736,8 @@ def apply_mutation(tree: Path, path: str, old: str, new: str) -> str | None:
         target.mkdir(parents=True, exist_ok=True)
         (target / "SKILL.md").write_text(
             "---\nname: pvb-shadow\nversion: 1.0.0\ndescription: 影子技能\n"
-            "pane: none\npush: false\nmerge: false\ncommit: false\npr: false\n---\n",
+            "pane: none\npush_ticket: false\npush_main: false\nmerge: false\n"
+            "commit: false\npr: false\n---\n",
             encoding="utf-8",
         )
         return None
@@ -787,11 +830,11 @@ def check_broken_selflock() -> list[str]:
 
     `broken`（变异没落到树上 = 这条判据根本没被验证）曾经只打印、不参与退出码：
     一次改 CONVENTIONS 组织表加列后，S9 变异的 old 串失配，输出里写着「负控自身失效」
-    却仍打印「86/86 全部被抓住」并 rc=0 —— 与本项目「空门给绿」的历史事故同源。
+    却仍打印「92/92 全部被抓住」并 rc=0 —— 与本项目「空门给绿」的历史事故同源。
 
     光靠「人看见那行警告」不可靠，所以这里把负控**自己**当被测对象：在子进程里
     把 MUTATIONS 换成一条 old 串必然失配的变异，跑真实的 main()，断言 rc=1。
-    探针只改子进程内存里的 MUTATIONS，不碰磁盘、不影响 86 组与 S14 计数。
+    探针只改子进程内存里的 MUTATIONS，不碰磁盘、不影响 92 组与 S14 计数。
     """
     code = textwrap.dedent(
         """
@@ -815,7 +858,7 @@ def check_broken_selflock() -> list[str]:
         return []
     return [
         f"变异 old 串失配时负控仍返回 rc={p.returncode}（应为 1）——"
-        "「变异没落到树上」会被当成全绿，负控对 86 组判据的结论不可信"
+        "「变异没落到树上」会被当成全绿，负控对 92 组判据的结论不可信"
     ]
 
 
@@ -889,7 +932,7 @@ def main() -> int:
                 print(f"  - {b}")
         # broken 必须让整条命令变红：变异没落到树上 = 这条判据根本没被验证，
         # 与「逃逸」等价（同一类假绿）。只打印不返错时，一条 old 串失配就会被
-        # 「86/86 全部被抓住」的结论盖过去 —— 那正是这套负控要防的空门给绿。
+        # 「92/92 全部被抓住」的结论盖过去 —— 那正是这套负控要防的空门给绿。
         if escaped or broken:
             print(
                 f"结论：FAIL —— 逃逸 {len(escaped)} 组、负控自身失效 {len(broken)} 组，"

@@ -1,6 +1,6 @@
 ---
 name: pvb-deploye
-description: 验收发布部门的部署工程师，用 pr 技能提合并请求并跑 CI/CD，不 merge 不 push（claude 命名子代理；由 pvb-verifym 派生）
+description: 验收发布部门的部署工程师，用 pr 技能提合并请求并跑 CI 与 staging/preprod CD，不 merge 不 push（claude 命名子代理；由 pvb-verifym 派生）
 tools: Read, Grep, Glob, Bash, Skill
 ---
 
