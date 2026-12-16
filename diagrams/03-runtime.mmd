@@ -1,0 +1,30 @@
+graph TB
+    subgraph RT["运行时"]
+        H["Herdr 主运行时 · herdr 0.9.5<br/>agent prompt / agent get / agent list / agent wait"]
+        O["Orca 次运行时 · orca-ide<br/>terminal handle + orchestration send"]
+    end
+
+    subgraph HS["harness：跑在运行时里"]
+        CX["codex<br/>~/.codex/agents/*.toml"]
+        PI["pi<br/>~/.pi/agent/agents/*.md"]
+        OC["opencode<br/>~/.config/opencode/agents/*.md"]
+        CC["claudecode 仅兼容<br/>~/.claude/agents/*.md"]
+    end
+
+    SK["~/.agents/skills/pvb-*<br/>7 份 SKILL.md · 唯一技能根"]
+    GEN["scripts/harness-matrix.py<br/>render_agent 单一来源"]
+    AG["harness/agents/&lt;harness&gt;/<br/>12 份子代理定义生成物"]
+
+    H --- HS
+    O --- HS
+    HS --> SK
+    GEN -->|"生成 + --check 逐字节比对"| AG
+    AG -->|"软链安装"| HS
+
+    subgraph GATE["套件自检门：pre-commit + GitHub / GitLab CI"]
+        G1["check-suite.py · S1–S23"]
+        G2["gen-harness-agents.py --check"]
+        G3["run-negative.py · 107 组变异"]
+    end
+    GATE -.->|"约束"| SK
+    GATE -.->|"约束"| AG

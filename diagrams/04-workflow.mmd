@@ -1,0 +1,41 @@
+flowchart TD
+    A["用户 grill<br/>grill-with-docs / grilling"] --> B{"需要外部证据<br/>或独立审计？"}
+    B -->|是| C["analysisdpt 调研<br/>单来源 analysism 直查<br/>≥2 单元派生 analysise"]
+    B -->|否| D
+    C -->|"research report<br/>docs/analysis/"| D["planm 用 to-spec 起草<br/>spec{seq} + {seq}.acc{M}<br/>落 docs/plan/spec/"]
+    D --> E{"执行模式"}
+
+    E -->|full 七角色| F["buildm：to-tickets 拆票<br/>建票分支 / worktree<br/>planm 登记 worktrees.tsv"]
+    E -->|lean：planm + builde + verifym| G["planm：建唯一票分支 / worktree<br/>直接派生 builde"]
+
+    F --> H["builde：implement + tdd<br/>内联 Standards / Spec 两轴自审<br/>跑定向门 + 单测 + 负控<br/>每票一个 commit"]
+    G --> H
+
+    H --> I{"模式"}
+    I -->|full| J["buildm：核 diff / commit / 证据<br/>只推当前票分支<br/>直投 docs/inbox/verifym/"]
+    I -->|lean| K["planm：代推当前票分支<br/>派 verifym"]
+
+    J --> L["verifym：锁定 HEAD<br/>按独立 acc 域并行跑本地检查<br/>Standards / Spec + acc + 负控"]
+    K --> L
+    L -.->|"按需并行派生"| M["deploye：CI + staging/preprod CD<br/>提 PR：pr 技能 / gh / glab"]
+    M -->|"只回报 rc / PR 链接 / 日志路径"| L
+
+    L --> N{"逐条 acc 判定"}
+    N -->|PASS| O["planm：按依赖波次批量 merge<br/>push main<br/>只跑跨票受影响集成测试 / 冒烟"]
+    N -->|FAIL / INCONCLUSIVE| P{"模式"}
+    P -->|full| F
+    P -->|"lean：dispatch-builde，planm 机械派发"| G
+    P -->|"独立票 ≥2 或出现返工"| F
+
+    O --> Q["生产发布 / 回滚<br/>只出清单交用户裁定"]
+
+    classDef p fill:#e6f4ea,stroke:#34a853,color:#1a1a1a
+    classDef b fill:#fef7e0,stroke:#f9ab00,color:#1a1a1a
+    classDef v fill:#e8f0fe,stroke:#4285f4,color:#1a1a1a
+    classDef a fill:#f3e8fd,stroke:#a142f4,color:#1a1a1a
+    classDef u fill:#fce8e6,stroke:#ea4335,color:#1a1a1a
+    class D,G,K,O p
+    class F,H,J b
+    class L,M,N v
+    class C a
+    class A,Q u

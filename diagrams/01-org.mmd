@@ -1,0 +1,41 @@
+graph TD
+    U["用户"]
+
+    subgraph PV["P&V 块：定义需求 · 规划 · 验收"]
+        subgraph PLANDPT["plandpt 规划设计"]
+            PM["pvb-planm<br/>经理 · 常驻 pane"]
+        end
+        subgraph VERIFYDPT["verifydpt 验收发布"]
+            VM["pvb-verifym<br/>经理 · 常驻 pane"]
+            DE["pvb-deploye<br/>子代理 · 无 pane"]
+        end
+        subgraph ANALYSISDPT["analysisdpt 调研分析"]
+            AM["pvb-analysism<br/>经理 · 常驻 pane"]
+            AE["pvb-analysise<br/>子代理 · 无 pane"]
+        end
+    end
+
+    subgraph BUILDER["Builder 块：构建实施"]
+        subgraph BUILDDPT["builddpt 构建实现"]
+            BM["pvb-buildm<br/>经理 · 常驻 pane"]
+            BE["pvb-builde<br/>子代理 · 无 pane"]
+        end
+    end
+
+    U <-->|"grill 澄清意图 / 裁定发布与回滚"| PM
+    PM -->|"inbox + 门铃：按需委托调研"| AM
+    PM -->|"full：派 spec{seq}"| BM
+    PM -->|"lean：建分支后直接派工单"| BE
+    PM -->|"派验证 / 收 PASS 结论"| VM
+    BM -->|"推票分支后直投"| VM
+
+    AM -.->|"≥2 个独立取证单元才派生"| AE
+    BM -.->|"一票一个"| BE
+    VM -.->|"按需派生：CI / CD / PR"| DE
+
+    classDef mgr fill:#e8f0fe,stroke:#4285f4,color:#1a1a1a
+    classDef sub fill:#fef7e0,stroke:#f9ab00,color:#1a1a1a
+    classDef usr fill:#e6f4ea,stroke:#34a853,color:#1a1a1a
+    class PM,BM,VM,AM mgr
+    class BE,DE,AE sub
+    class U usr

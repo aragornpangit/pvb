@@ -1,0 +1,33 @@
+flowchart LR
+    subgraph W1["实现与票分支发布权 · builddpt"]
+        BE2["builde<br/>改代码 + git commit"]
+        BM2["buildm<br/>核 diff + 只推当前票分支"]
+        BE2 --> BM2
+    end
+
+    subgraph W2["验证权 · verifydpt"]
+        VM2["verifym<br/>本地验收 + 判 PASS / FAIL / INCONCLUSIVE"]
+        DE2["deploye<br/>CI + staging/preprod CD + 提 PR"]
+        VM2 -.-> DE2
+    end
+
+    subgraph W3["合流与主线发布权 · plandpt"]
+        PM2["planm<br/>merge + push main<br/>lean 兜底代推票分支"]
+    end
+
+    subgraph W4["调研与审计权 · analysisdpt"]
+        AM2["analysism / analysise<br/>只读出证"]
+    end
+
+    BM2 -->|"票分支已推"| VM2
+    VM2 -->|"PASS"| PM2
+    PM2 -->|"生产发布 / 回滚清单"| USR["用户裁定"]
+
+    classDef b fill:#fef7e0,stroke:#f9ab00,color:#1a1a1a
+    classDef v fill:#e8f0fe,stroke:#4285f4,color:#1a1a1a
+    classDef p fill:#e6f4ea,stroke:#34a853,color:#1a1a1a
+    classDef a fill:#f3e8fd,stroke:#a142f4,color:#1a1a1a
+    class BE2,BM2 b
+    class VM2,DE2 v
+    class PM2 p
+    class AM2 a

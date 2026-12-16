@@ -1,0 +1,44 @@
+sequenceDiagram
+    autonumber
+    actor U as 用户
+    participant PM as planm
+    participant AM as analysism
+    participant BM as buildm
+    participant BE as builde
+    participant VM as verifym
+    participant DE as deploye
+
+    U->>PM: grill 澄清意图
+    PM->>AM: 写 docs/inbox/analysism/ + herdr agent prompt 异步门铃
+    AM-->>PM: research report 落 docs/analysis/，inbox 只引用路径
+    PM->>PM: to-spec 起草 spec{seq} + acc
+    U->>PM: 批准 spec
+
+    PM->>BM: 写 docs/inbox/buildm/ + 门铃，一次派发写全
+    BM->>BM: to-tickets 拆票，建分支 / worktree
+
+    par 无依赖工单并行：一票一分支一 worktree 一 builde
+        BM->>BE: 派生 subagent，工单写进提示
+        BE->>BE: implement + tdd，两轴自审，跑门与负控
+        BE-->>BM: 回报读数 + git commit
+    end
+
+    BM->>BM: 核 diff / commit / 证据完整性，只推当前票分支
+    BM->>VM: 直投 docs/inbox/verifym/ + 异步门铃，不等 planm 转派
+    BM-->>PM: 一次证据摘要
+
+    par 并行取证：本地不等待流水线
+        VM->>VM: 本地 Standards / Spec + acc + 负控，独立域 ≥2 并行
+        VM->>DE: 按需派生
+        DE->>DE: CI、staging/preprod CD、提 PR
+        DE-->>VM: 流水线 rc、PR 链接、日志路径
+    end
+
+    alt 全部 acc PASS
+        VM-->>PM: 验证报告落 docs/verify/，逐条 acc 读数
+        PM->>PM: 按波次 merge + push main + 跨票冒烟
+        PM->>U: 生产发布 / 回滚清单交用户裁定
+    else FAIL / INCONCLUSIVE
+        VM->>BM: 缺陷直写 docs/inbox/buildm/ + 门铃
+        Note over PM,VM: lean 模式只发 dispatch-builde 给 planm，planm 机械派发<br/>返工按 verify_head_sha 只重验受影响 acc
+    end

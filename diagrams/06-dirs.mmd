@@ -1,0 +1,21 @@
+graph LR
+    ROOT["被服务项目根"]
+
+    ROOT --> P["docs/plan/<br/>planm 唯一写<br/>spec · 状态 · worktrees.tsv"]
+    P --> PS["docs/plan/spec/<br/>spec 本体<br/>planm 唯一写，其余角色只读"]
+    ROOT --> B["docs/build/<br/>buildm 唯一写<br/>工单 · 实施记录原件"]
+    ROOT --> V["docs/verify/<br/>verifym 唯一写<br/>验证报告 · CI / PR / CD 原始证据<br/>deploye 只回报"]
+    ROOT --> A["docs/analysis/<br/>analysism 唯一写<br/>调研报告 · 审计报告"]
+    ROOT --> HO["docs/handoff/<br/>各经理只写自己的<br/>handoff-{role}-{YYYY-MM-DD}.md<br/>子代理不写"]
+    ROOT --> I["docs/inbox/&lt;role&gt;/<br/>role ∈ planm / buildm / verifym / analysism<br/>经理间通信，只引用证据路径"]
+
+    classDef plan fill:#e6f4ea,stroke:#34a853,color:#1a1a1a
+    classDef build fill:#fef7e0,stroke:#f9ab00,color:#1a1a1a
+    classDef verify fill:#e8f0fe,stroke:#4285f4,color:#1a1a1a
+    classDef analysis fill:#f3e8fd,stroke:#a142f4,color:#1a1a1a
+    classDef neutral fill:#f1f3f4,stroke:#5f6368,color:#1a1a1a
+    class P,PS plan
+    class B build
+    class V verify
+    class A analysis
+    class ROOT,HO,I neutral

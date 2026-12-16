@@ -233,6 +233,8 @@ scripts/gen-harness-agents.py  子代理定义生成物写盘/漂移校验
 scripts/pre-commit             提交前钩子（装到 .git/hooks/pre-commit）
 harness/<name>.md              四家 harness 的技能/子代理差异实测
 harness/agents/<name>/         claudecode/codex/pi/opencode 子代理定义生成物
+diagrams/*.mmd                 组织 / 权属 / 运行时 / 工作流 / 时序 / 目录归属图源码
+diagrams/*.svg                 上述图的渲染产物（改 .mmd 后重新渲染）
 ```
 
 ## 与 pab 的关系

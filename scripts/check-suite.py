@@ -142,7 +142,7 @@ MANUAL_CONVENTION_ANCHOR = (
 
 # 非技能目录：不参与 S4 的未登记目录判定
 # harness/ 是生成物目录（子代理定义 + 差异文档），不是技能，由 S21/S22 单独校验。
-NON_SKILL_DIRS = {"scripts", "harness"}
+NON_SKILL_DIRS = {"scripts", "harness", "diagrams"}
 SKIP_PARTS = {
     ".git",
     ".mypy_cache",
