@@ -23,7 +23,7 @@
 ## 执行模式
 
 - **full**：七个角色全开，适合跨模块、高风险、多票并行或需要发布审计的工作；spec 仍由 planm 直接起草，本地验收由 verifym 直接执行。
-- **lean**：固定 `planm + builde + verifym`。verifym 直接跑本地只读验收；deploye、buildm、analysism 按需启用，PASS/FAIL 结论权仍只归 verifym。
+- **lean**：固定 `planm + builde + verifym`。verifym 直接跑本地只读验收；deploye、buildm、analysism 按需启用，PASS/FAIL 结论权仍只归 verifym。独立票 ≥2 或出现返工时必须启用 buildm 或升级 full。
 - 调研只在外部证据、技术选型或独立审计确有需要时启用，不作为默认步骤。
 
 ## 产物链（spec 驱动）
@@ -32,16 +32,16 @@
 
 ```
 用户 grill ←planm→ 意图澄清
+   → 按需委托 analysisdpt 调研 → research report（单来源由 analysism 直查，不需要则跳过）
    → planm 直接用 to-spec 起草并固化 spec{seq} 落 docs/plan/spec/（含验收标准 {seq}.acc{M}）
-   → 按需委托 analysisdpt 调研 → research report（不需要则跳过）
-   → full 由 buildm 拆票派发；lean 由 planm 直接派生 builde
+   → full 由 buildm 拆票建 workspace 派发；lean 由 planm 建票分支/worktree 后直接派生 builde
    → 所有真实独立工单并行实施，不设固定最低代理人数，并 commit
-   → full 由 buildm 推当前票分支后直投 verifym（抄送 planm）；lean 由 planm 代推并派 verifym
-   → verifym 直接跑本地 acc + Standards/Spec，按需并行派生 deploye 跑 CI/PR
-   → PASS 后 planm merge、只跑受影响集成门并 push main
+   → full 由 buildm 推当前票分支后直投 verifym；lean 由 planm 代推并派 verifym
+   → verifym 直接跑本地 acc + Standards/Spec（独立域 ≥2 并行；返工只增量复验），按需并行派生 deploye 跑 CI/PR
+   → 按依赖波次批量 merge PASS 票，只跑跨票受影响集成测试/冒烟并 push main
 ```
 
-门铃默认异步，一次派发写全、不回复空回执；状态件按里程碑批量更新。门不重复跑：builde 跑定向门，buildm 只核证据，verifym 是唯一权威验收，planm 合并后只跑受影响集成门。full 模式下 verifym 把实现缺陷直通 buildm；lean 模式只向 planm 发 `dispatch-builde` 请求，由 planm 机械派发，不重新解释或等待审批。
+门铃默认异步，一次派发写全、不回复空回执；同一波次多票可合一份 inbox 一次门铃；证据原件只落本部门报告目录，inbox 只引用路径。门不重复跑：builde 跑定向门，buildm 只核证据，verifym 是唯一权威验收，planm 合并后只跑跨票受影响集成测试/冒烟。full 模式下 verifym 把实现缺陷直通 buildm；lean 模式只向 planm 发 `dispatch-builde` 请求，由 planm 机械派发，不重新解释或等待审批。
 
 ## 层级
 
@@ -191,7 +191,7 @@ mkdir -p docs/plan/spec docs/build docs/verify docs/analysis docs/handoff \
 
 ```bash
 python3 scripts/check-suite.py            # S1–S23
-python3 scripts/run-negative.py           # 负控回归：102 组变异必须全部让机检变红
+python3 scripts/run-negative.py           # 负控回归：107 组变异必须全部让机检变红
 python3 scripts/gen-harness-agents.py --check  # 子代理定义生成物不漂移
 ```
 
@@ -227,7 +227,7 @@ pvb-deploye/SKILL.md        部署工程师（子代理，跑 CI、staging/prepr
 pvb-analysism/SKILL.md      调研分析部门经理
 pvb-analysise/SKILL.md      调研与分析工程师（子代理）
 scripts/check-suite.py         结构机检（S1–S23）
-scripts/run-negative.py        负控回归（102 组，证明机检抓得住错误）
+scripts/run-negative.py        负控回归（107 组，证明机检抓得住错误）
 scripts/harness-matrix.py      四 harness 矩阵（机器单一来源）
 scripts/gen-harness-agents.py  子代理定义生成物写盘/漂移校验
 scripts/pre-commit             提交前钩子（装到 .git/hooks/pre-commit）

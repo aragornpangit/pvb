@@ -84,13 +84,13 @@ RIGHTS = {
 # 不留痕迹，回滚/回溯时无从判断哪个版本跑过。钉成表后任何升版都必须改这两行，
 # 改动就出现在代码 diff 里，而不是悄悄改一个 SKILL.md 的第三行。
 SKILL_VERSIONS = {
-    "planm": "8.0.0",
-    "buildm": "8.0.0",
-    "builde": "8.0.0",
-    "verifym": "8.0.0",
-    "deploye": "8.0.0",
-    "analysism": "8.0.0",
-    "analysise": "8.0.0",
+    "planm": "8.1.0",
+    "buildm": "8.1.0",
+    "builde": "8.1.0",
+    "verifym": "8.1.0",
+    "deploye": "8.1.0",
+    "analysism": "8.1.0",
+    "analysise": "8.1.0",
 }
 
 # 外部技能绑定与角色职责是契约，必须像 RIGHTS 一样逐角色钉死。
@@ -204,11 +204,13 @@ CONVENTIONS_ANCHORS = [
     # 委托调研的收件人是 Herdr agent 名而不是技能名：写成技能名时寻址失败。
     "- planm 委托 analysism 调研时，收件人是 Herdr agent 名 `<项目名>-analysism`（带项目前缀），不是技能名。",
     "lean profile 固定为 `planm + builde + verifym` 三角色；`deploye` / `buildm` / `analysism` 按需启用。",
-    "full 模式由 buildm 推当前票分支后直接投递 `docs/inbox/verifym/` 并抄送 planm，lean 模式由 planm 代推并派 verifym；不再经 planm 转派。",
+    "lean 下 builde 直接向 planm 回报；独立票 ≥2 或出现验证返工需返工时，必须启用 buildm 或升级 full；单票且无并行协调才保持 lean 三经理直跑。",
+    "full 模式由 buildm 推当前票分支后直接投递 `docs/inbox/verifym/`，lean 模式由 planm 代推并派 verifym；planm 不再转派，buildm 只向 planm 回报一次证据摘要。",
     "常规门铃默认异步：写入 inbox 后调用 `herdr agent prompt` 但不带 `--wait`；只有用户明确要求当前回合结果或存在硬依赖时，才可显式等待。",
     "一次派发写全（目标、范围、判据/工单、分支与基点 SHA、证据落点、回报格式），收件人直接开工，不回复「已收到」；只有缺信息才提问，回复即给结论或读数。",
+    "**证据单一来源与批量交接**：原始读数、日志与报告只落在本部门报告目录或 `docs/build/` 原件，inbox 只引用路径不重复粘贴；同一波次或里程碑的多票交接可合并为一份 inbox（逐票分节）并只响一次门铃，单票仅在需立即并行验证时逐票通知。",
     "状态件是异步里程碑记录，不承担锁或确认机制；planm 按阶段批量更新，任何人不得为等待状态确认阻塞主线。",
-    "门不重复跑：builde 跑定向门与单测，buildm 只核 diff / commit / 证据完整性（缺失、含糊或触及共享门才定向复核），verifym 是唯一权威验收，planm 合并后只跑受影响集成门、不重跑全量矩阵。",
+    "门不重复跑：builde 跑定向门与单测，buildm 只核 diff / commit / 证据完整性（缺失、含糊或触及共享门才定向复核），verifym 是唯一权威验收；planm 合并后仅跑跨票受影响集成测试或冒烟，无跨票影响则跳过，不重跑单票 acc 与全量矩阵。",
 ]
 
 # 越权授予：按 token 逐个查。未获授权的角色，任何提到该 token 的分句都必须带否定词，
@@ -241,8 +243,9 @@ CANON_RULINGS = {
         "| INCONCLUSIVE | MANUAL 未执行或证据不全 / 环境缺失 / 一段都没真跑过——**不得降级为 PASS** |",
         "应执行却跳过 = 证据缺口，记 FAIL 或 INCONCLUSIVE，不记 PASS。",
         "实现/门/测试缺陷在 full 模式直接写 `docs/inbox/buildm/`；lean 模式只向 planm 写 `dispatch-builde` 请求并异步唤醒，planm 不得重新解释或等待审批。",
-        "**并行取证**：锁定 HEAD 后本经理直接跑本地 Standards / Spec、acc 与负控，同时按需派生 `pvb-deploye` 跑 PR、CI 与 staging/preprod CD；本地检查不等待流水线，禁止先等一边再派另一边。",
-        "**唯一落盘**：本部门证据统一由 verifym 写入 `docs/verify/`；deploye 只回报原始读数，不写仓内证据文件。",
+        "**并行取证**：锁定 HEAD 后按独立 acc 域并行执行本地 Standards / Spec、acc 与负控（独立域 ≥2 时并行分批），同时按需派生 `pvb-deploye` 跑 PR、CI 与 staging/preprod CD；本地检查不等待流水线，禁止先等一边再派另一边。lean 模式需要流水线时才派生 deploye。",
+        "**唯一落盘**：本部门证据统一由 verifym 写入 `docs/verify/` 原件；deploye 只回报原始读数，不写仓内证据文件；inbox 只引用原件路径。",
+        "**增量复验**：返工按新 HEAD 只重验受影响 acc、负控与受影响门；未受影响 acc 复用上次一手读数并注明基线 SHA，受影响范围不明时退回全量。",
     ],
     # 「不判 PASS」「不代提交」这类否定句是被删就放宽的载重句：删掉它不会
     # 留下任何正向断言，S3 的 POSITIVE_CLAIM 无从触发，故一并钉成锚点。
@@ -256,7 +259,7 @@ CANON_RULINGS = {
         "**只推当前票分支**：只能执行 `git push origin <当前票分支>`",
         # 全量验证归 verifym，buildm 不再重复跑门。
         "**核对证据，不重复跑门**",
-        "远端 ref 就绪后，直接把回执写 `docs/inbox/verifym/`（远端 SHA、分支/worktree、commit、证据与负控读数）并异步通知 verifym、抄送 `docs/inbox/planm/`；不等 planm 转派。",
+        "远端 ref 就绪后，把实施记录原件留 `docs/build/`，只把回执写 `docs/inbox/verifym/`（引用原件）并异步通知 verifym；不再抄送 planm、不等 planm 转派。",
     ],
     "pvb-builde/SKILL.md": [
         BUILDE_REPORT_ANCHOR,
@@ -282,6 +285,7 @@ CANON_RULINGS = {
     ],
     "pvb-analysism/SKILL.md": [
         "**最小充分证据集**：先选能回答问题的最少来源，官方文档优先；默认 1–2 个独立来源，结论有争议或涉及用户经验时才扩到 3 个以上。",
+        "**单来源由本经理直接取证**，不派生 analysise；≥2 个独立取证单元才派生 `pvb-analysise` 并行，不按固定九渠道铺满；",
     ],
     "CONVENTIONS.md": [
         "时序：**先推票分支**，再由 verifydpt 取托管 CI 证据。",
@@ -290,6 +294,7 @@ CANON_RULINGS = {
         "无依赖工单全部并行派发，但不设固定最低 builde 数量；并行度等于真实独立工作单元数。",
         "分析调研按需启用：仅在外部证据、技术选型或独立审计确有需要时进入 analysisdpt。",
         "被外部技能带进来的 `disable-model-invocation` 字段须先从其 frontmatter 删除",
+        "返工增量复验：以 `verify_head_sha` 固定上次一手读数；HEAD 变化后只重验受影响 acc、负控与受影响门，未受影响 acc 复用上次读数并标注基线 SHA；受影响范围不确定时退回全量。",
         MANUAL_CONVENTION_ANCHOR,
     ],
 }

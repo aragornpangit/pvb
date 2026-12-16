@@ -10,6 +10,24 @@
 `SKILL_VERSIONS`；任何升版都必须同时改那张表，否则 S1 判 FAIL —— 版本漂移必须在
 diff 里显形。
 
+## 8.1.0 — 2026-12-16
+
+按 P0/P1/P2 继续收紧流程，减少卡点、重复往返与串行等待：
+
+- **P0 补流程缺口**：lean 模式由 planm 建唯一票分支与 worktree 并登记
+  `docs/plan/worktrees.tsv`，full 模式 buildm 创建后交 planm 统一登记；
+  产物链改为「澄清 → 按需调研 → 起草并固化 spec」；handoff 明确仅在会话结束
+  或切换上下文时更新；analysism 的旧「pane 消息」表述改为 inbox + 门铃。
+- **P1 去重复与返工**：buildm 不再双重回报 planm（原件留 `docs/build/`，
+  verifym/planm 各收一次引用回执）；planm 证据只核一次；planm 合并后仅跑跨票
+  受影响集成测试或冒烟；verifym 新增返工增量复验（按 `verify_head_sha` 复用
+  未受影响 acc 读数）；builde 明确每票一个 commit。
+- **P2 减瓶颈**：lean 独立票 ≥2 或出现返工时强制启用 buildm / 升级 full；
+  verifym 独立 acc 域 ≥2 时并行分批执行；analysism 单来源直接取证、≥2 个独立
+  取证单元才派生 analysise；原始读数只落报告目录原件，inbox 只引用路径；同一
+  波次多票可合并一次 inbox 与门铃。
+- 7 份 `SKILL.md` 与 `SKILL_VERSIONS` 升 8.1.0；锚点与负控同步扩到 107 组。
+
 ## 8.0.0 — 2026-12-16
 
 **瘦身与减往返**（breaking：角色编制与派生链形状变化，需重装并重读契约）：

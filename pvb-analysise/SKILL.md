@@ -1,6 +1,6 @@
 ---
 name: pvb-analysise
-version: 8.0.0
+version: 8.1.0
 description: 调研分析部门（analysisdpt）的调研与分析工程师子代理。何时使用：pvb-analysism 需要按 research 技能查一手来源、单渠道取证或复核「声称已修」是否实代码时。边界：无 pane、无收件箱，只读不实施，不改任何仓内文件（临时夹具只放 /tmp）；只向 pvb-analysism 回报原始证据。
 pane: none
 push_ticket: false

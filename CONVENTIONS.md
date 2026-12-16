@@ -20,7 +20,7 @@
 
 - **full**：保留七个角色，用于跨模块、高风险、需要多渠道调研或严格发布审计的工作。spec 仍由 planm 直接起草，不另设起草子代理；验证由 verifym 直接跑本地检查并按需并行派生 deploye。
 - **lean**：lean profile 固定为 `planm + builde + verifym` 三角色；`deploye` / `buildm` / `analysism` 按需启用。verifym 直接执行本地只读检查，PASS/FAIL 结论权只属 verifym。
-- lean 下 builde 直接向 planm 回报；只有多票拆解、并行工作区协调或 diff 批量核对确有需要时才启用 buildm。
+- lean 下 builde 直接向 planm 回报；独立票 ≥2 或出现验证返工需返工时，必须启用 buildm 或升级 full；单票且无并行协调才保持 lean 三经理直跑。
 - 分析调研按需启用：仅在外部证据、技术选型或独立审计确有需要时进入 analysisdpt。
 
 四权分立（每个部门独占一权，任角色不得跨部门兼权）：**实现与票分支发布权**（builddpt：builde 改代码并落 commit、buildm 核对并只推当前票分支）≠ **验证权**（verifydpt：verifym 直接跑本地验收并判 PASS/FAIL、deploye 跑 CI 与 staging/preprod CD 并提 PR）≠ **合流与主线发布权**（plandpt：planm 在 PASS 后 merge 并推 main）≠ **调研与审计权**（analysisdpt：analysise 只读出证）。
@@ -29,19 +29,19 @@
 
 权属矩阵是机器可校验的：每个 `SKILL.md` 的 frontmatter 用 `pane` / `push_ticket` / `push_main` / `merge` / `commit` / `pr` 六键声明。`push_ticket` 取 `false` / `current` / `lean_fallback`，`push_main` 取布尔值；取值与 `scripts/check-suite.py` 的 `RIGHTS` 表逐角色比对，正文表述与声明不一致即 FAIL。**声明与实现由同一处期望值校验，不靠字符串黑名单。**
 
-时序：**先推票分支**，再由 verifydpt 取托管 CI 证据。托管 CI 与 PR 都按已推送的分支触发；full 模式由 buildm 推当前票分支后直接投递 `docs/inbox/verifym/` 并抄送 planm，lean 模式由 planm 代推并派 verifym；不再经 planm 转派。远端 ref 未就绪时不得派 verifydpt；verifym 只在本地跑 testcase 时，CI 读数记为待补项，不得据本地门判 PASS。
+时序：**先推票分支**，再由 verifydpt 取托管 CI 证据。托管 CI 与 PR 都按已推送的分支触发；full 模式由 buildm 推当前票分支后直接投递 `docs/inbox/verifym/`，lean 模式由 planm 代推并派 verifym；planm 不再转派，buildm 只向 planm 回报一次证据摘要。远端 ref 未就绪时不得派 verifydpt；verifym 只在本地跑 testcase 时，CI 读数记为待补项，不得据本地门判 PASS。
 
-门不重复跑：builde 跑定向门与单测，buildm 只核 diff / commit / 证据完整性（缺失、含糊或触及共享门才定向复核），verifym 是唯一权威验收，planm 合并后只跑受影响集成门、不重跑全量矩阵。
+门不重复跑：builde 跑定向门与单测，buildm 只核 diff / commit / 证据完整性（缺失、含糊或触及共享门才定向复核），verifym 是唯一权威验收；planm 合并后仅跑跨票受影响集成测试或冒烟，无跨票影响则跳过，不重跑单票 acc 与全量矩阵。
 
 ## 产物链（spec 驱动，单向）
 
 ```
 用户 grill ─planm─→ 需求澄清（grill-with-docs / grilling）
-          ─planm─→ 直接用 to-spec 起草并固化 spec{seq}（含 acc），落 docs/plan/spec/
           ─planm─→ 按需委托 analysisdpt 调研（Herdr agent prompt，不自己查）
-       ─analysism─→ 多 analysise 并行渠道 → research report
-          ─planm─→ full 派 buildm；lean 直接派 builde
-          ─buildm─→ to-tickets 拆工单 → 建票分支/worktree → 派 builde 并行实施 → commit → 推当前票分支 → 直投 verifym（抄送 planm）
+       ─analysism─→ 必要时派生 analysise 并行取证 → research report（单来源由 analysism 直接取证）
+          ─planm─→ 直接用 to-spec 起草并固化 spec{seq}（含 acc），落 docs/plan/spec/
+          ─planm─→ full 派 buildm；lean 建票分支/worktree 后直接派 builde
+          ─buildm─→ to-tickets 拆工单 → 建票分支/worktree → 派 builde 并行实施 → commit → 推当前票分支 → 直投 verifym
           ─planm─→ lean 代推当前票分支 → 派 verifym
        ─verifym─→ 本地 acc + Standards/Spec；按需并行派生 deploye（CI + PR + staging/preprod CD）→ 验证报告
           ─planm─→ 收 PASS → merge → push main → 收口
@@ -59,13 +59,13 @@ docs/plan/spec/      spec 本体（唯一写者 planm；其余角色只读）
 docs/build/          buildm 唯一写：工单、实施记录
 docs/verify/         verifym 唯一写：验证报告、CI/PR/CD 原始证据；deploye 只回报
 docs/analysis/       analysism 唯一写：调研报告、审计报告
-docs/handoff/        跨会话交接：经理各自写自己的 `handoff-{role}-{YYYY-MM-DD}.md`；子代理不写
+docs/handoff/        跨会话交接：仅在会话结束或切换上下文时各经理更新自己的 `handoff-{role}-{YYYY-MM-DD}.md`；新会话开工先读最近交接；子代理不写
 docs/inbox/<role>/   经理间通信收件箱，role ∈ {planm, buildm, verifym, analysism}
 ```
 
 子代理没有收件箱：经理直接派生它、它直接回报。
 
-并行实施采用 **一票一分支一 worktree**：buildm 按工单创建并记录映射，一票只派一个 builde，并只推当前票分支；planm 负责 main 合流与最终回收，lean 模式没有 buildm 时由 planm 代推当前票分支。禁止多个 builde 共用可写 worktree。
+并行实施采用 **一票一分支一 worktree**：full 模式 buildm 按工单创建、lean 模式 planm 创建，映射统一由 planm 登记 `docs/plan/worktrees.tsv`；一票只派一个 builde，full 由 buildm、lean 由 planm 只推当前票分支；planm 负责 main 合流与最终回收。禁止多个 builde 共用可写 worktree。
 
 ## 文件名（唯一格式，不得自创第二种）
 
@@ -97,6 +97,7 @@ docs/inbox/<role>/   经理间通信收件箱，role ∈ {planm, buildm, verifym
 运行时前置：Herdr 主路径必须在 Herdr-managed pane 内执行 `test "${HERDR_ENV:-}" = 1`；Orca 次路径必须先解析 `ORCA_CLI_COMMAND`、`orca-dev`、Linux `orca-ide` 或 `orca`，并用 `<ORCA> status --json` 验证。禁止在 Linux 直接运行裸 `/usr/bin/orca`，也禁止在未验证时跨 runtime 猜 target。
 
 1. **落盘**：写 `docs/inbox/<receiver>/{NN}-{sender}2{receiver}-{YYMMDD}T{HHMM}.md`，含结论、证据路径、需对方做的动作。一次派发写全（目标、范围、判据/工单、分支与基点 SHA、证据落点、回报格式），收件人直接开工，不回复「已收到」；只有缺信息才提问，回复即给结论或读数。
+- **证据单一来源与批量交接**：原始读数、日志与报告只落在本部门报告目录或 `docs/build/` 原件，inbox 只引用路径不重复粘贴；同一波次或里程碑的多票交接可合并为一份 inbox（逐票分节）并只响一次门铃，单票仅在需立即并行验证时逐票通知。
 2. **门铃**：用 **agent 间通道**通知收件人，不要把文字敲进对方终端输入框：
 
 ```
@@ -172,6 +173,7 @@ herdr agent get "$target"
 - 机检判据写成「命令 + 预期退出码 + 关键读数 + 负控」；`MANUAL` 写成「步骤 + 预期/实际观察 + `MANUAL-NEG` 反向场景 + 证据」。
 - 负控的唯一写者：**改门/改判据的人**（通常是 builde）；verifym 只负责验证负控确实会红。
 - 验收颗粒是 spec{seq} 的 `{seq}.acc{M}`，一条 acc 一份读数，不许把多条 acc 合并成一句「已通过」。
+- 返工增量复验：以 `verify_head_sha` 固定上次一手读数；HEAD 变化后只重验受影响 acc、负控与受影响门，未受影响 acc 复用上次读数并标注基线 SHA；受影响范围不确定时退回全量。
 - `MANUAL` 不是 PASS 豁免：必须记录执行者、步骤、预期/实际观察、`MANUAL-NEG` 反向场景与证据路径；未执行或证据不全记 INCONCLUSIVE。
 
 ## 禁止项（全角色）
