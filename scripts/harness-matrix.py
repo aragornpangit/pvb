@@ -54,7 +54,7 @@ HARNESSES = {
             "dir_user": "~/.pi/agent/agents",
         },
         "doc": "harness/pi.md",
-        "source": "pi 1.10.0 + pi-subagents：`pi -p --mode json` 的 system 段实测含 9 个 pvb 技能；"
+        "source": "pi 1.10.0 + pi-subagents：`pi -p --mode json` 的 system 段实测含 7 个 pvb 技能；"
         "agent 定义 = `~/.pi/agent/agents/**/*.md`，frontmatter `inheritSkills/skills`",
     },
     "opencode": {
@@ -65,7 +65,7 @@ HARNESSES = {
             "dir_user": "~/.config/opencode/agents",
         },
         "doc": "harness/opencode.md",
-        "source": "opencode 2.5.1：`opencode api GET /api/skill` 实测返回 9 个 pvb 技能；"
+        "source": "opencode 2.5.1：`opencode api GET /api/skill` 实测返回 7 个 pvb 技能；"
         "`~/.config/opencode/agents/<name>.md` 建文件后 `GET /api/agent` 立刻出现该 id",
     },
 }
@@ -75,20 +75,10 @@ HARNESS_ORDER = ("claudecode", "codex", "pi", "opencode")
 # 只有子代理需要 agent 定义文件。四个经理是常驻 Herdr agent（runtime 身份，
 # 与 harness 正交），给它们生成 agent 文件等于把「一 pane 一身份」拆成两处身份。
 AGENT_ROLES = {
-    "plane": {
-        "desc": "规划设计部门的规划工程师，按 to-spec 起草 spec 草案，只回报不落盘",
-        "manager": "planm",
-        "writes_files": False,
-    },
     "builde": {
         "desc": "构建实现部门的构建工程师，按工单实施、先红后绿、按两轴自审并由本人落 git commit",
         "manager": "buildm",
         "writes_files": True,
-    },
-    "verifye": {
-        "desc": "验收发布部门的验证工程师，按 Standards / Spec 两轴检查并跑 coding standard / acc 取证",
-        "manager": "verifym",
-        "writes_files": False,
     },
     "deploye": {
         "desc": "验收发布部门的部署工程师，用 pr 技能提合并请求并跑 CI 与 staging/preprod CD，不 merge 不 push",
@@ -102,25 +92,23 @@ AGENT_ROLES = {
     },
 }
 
-AGENT_ROLE_ORDER = ("plane", "builde", "verifye", "deploye", "analysise")
+AGENT_ROLE_ORDER = ("builde", "deploye", "analysise")
 
 # 逐角色的外部技能白名单（单一来源）。S20 用它查「技能点名在不在工作流里」，
 # pi 的 agent 文件用它生成 `skills:` —— 同一个表，避免两处各写一份。
 # 空元组 = 该角色不承担需要外部技能的动作；当前只有 verifym。
 EXT_SKILLS = {
     "planm": ("grill-with-docs", "grilling", "to-spec"),
-    "plane": ("to-spec",),
     "buildm": ("to-tickets", "implement-spec"),
     "builde": ("implement", "tdd"),
     "verifym": (),
-    "verifye": (),
     "deploye": ("pr",),
     "analysism": ("Brave Search",),
     "analysise": ("research",),
 }
 
 # 生成物目录：`harness/agents/<harness>/pvb-<role>.{md,toml}`。文件名带角色原名，与技能名
-# 逐字一致（角色名一律小写：`pvb-plane` / `pvb-buildm`…）—— 认不出对应技能的定义文件
+# 逐字一致（角色名一律小写：`pvb-builde` / `pvb-buildm`…）—— 认不出对应技能的定义文件
 # 等于多一份身份来源。大小写不再需要例外：文件名走 S5 的通用小写规则，
 # 「这个目录里该有哪几个角色/后缀」由 S22 判。
 AGENT_DIR_PREFIX = "harness/agents"
@@ -151,7 +139,7 @@ def _common_body(role: str) -> list[str]:
 
     只留两条「不写就会出事」的：无 pane 资源边界（S10 呼应）、外部技能缺失时的
     兜底口径（不静默降级）。汇报线与权限以技能为准这两条本可留，但汇报线的 manager
-    字段已在本文件编码、权限声明已由 S13 对 9 份 SKILL.md 逐角色比对，散文再写一遍
+    字段已在本文件编码、权限声明已由 S13 对 7 份 SKILL.md 逐角色比对，散文再写一遍
     是同一事实的第二个来源；S22 又逐字节钉死生成物，删掉不会丢防线。
     """
     mgr = AGENT_ROLES[role]["manager"]

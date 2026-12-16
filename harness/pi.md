@@ -16,7 +16,7 @@
 ```bash
 cd "$(git rev-parse --show-toplevel)"   # 套件根，挪位置不用改脚本
 mkdir -p ~/.pi/agent/agents
-for s in plane builde verifye deploye analysise; do
+for s in builde deploye analysise; do
   ln -sfn "$PWD/harness/agents/pi/pvb-$s.md" ~/.pi/agent/agents/pvb-$s.md
 done
 ```

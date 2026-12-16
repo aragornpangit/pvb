@@ -10,6 +10,28 @@
 `SKILL_VERSIONS`；任何升版都必须同时改那张表，否则 S1 判 FAIL —— 版本漂移必须在
 diff 里显形。
 
+## 8.0.0 — 2026-12-16
+
+**瘦身与减往返**（breaking：角色编制与派生链形状变化，需重装并重读契约）：
+
+- **角色编制 9 → 7**：删除只做中间转手的 `pvb-plane` 与 `pvb-verifye`。
+  spec 起草与固化始终由 `pvb-planm` 直接用 `to-spec` 承担；本地 Standards / Spec
+  与 acc 验收由 `pvb-verifym` 直接执行，只保留 `pvb-deploye` 跑流水线与提 PR。
+  四部门与四权分立不变：4 经理 + 3 子代理（builde / deploye / analysise）。
+- **full 模式去一次转派**：`pvb-buildm` 推当前票分支后直接投递
+  `docs/inbox/verifym/` 并异步通知 verifym、抄送 planm；verifym 立即开工，
+  planm 只核对远端 SHA 与证据，不再做「收 buildm 回执 → 再派 verifym」的中转。
+  lean 模式仍由 planm 代推并派 verifym。
+- **门去重**：builde 跑定向门，buildm 只核 diff / commit / 证据完整性（缺失、
+  含糊或触及共享门才定向复核），verifym 是唯一权威验收，planm 合并后只跑受影响
+  集成门，不再重跑全量矩阵。
+- **减少重复交流**：一次派发写全（目标、范围、判据/工单、分支与基点 SHA、证据
+  落点、回报格式），收件人直接开工、不回复「已收到」；缺信息才提问，回复即给
+  结论或读数。full 缺陷直通 buildm、lean 机械派发保持不变。
+- **文档与机检同步**：7 份 `SKILL.md` 与 `SKILL_VERSIONS` 升 8.0.0；四 harness
+  子代理生成物 20 → 12；锚点、S4/S13/S20/README 计数与负控同步，负控扩到
+  102 组（新增直投、门去重、一次派发写全与禁止空回执等退化变异）。
+
 ## 7.1.0 — 2026-12-15
 
 - **安装契约**：`skills` 示例升级并修正临时 `HOME`、重复 `-s`、agent 落点与单一
@@ -38,7 +60,7 @@ diff 里显形。
   串联等待。
 - **门层去重**：builde 只跑定向门，buildm 复跑 ticket 门，planm 只核证据与 SHA；
   verifym 是权威验收，merge 后再跑一次集成门。
-- **调研预算**：analysisDpt 改为最小充分证据集，官方来源优先，默认 1–2 个独立
+- **调研预算**：analysisdpt 改为最小充分证据集，官方来源优先，默认 1–2 个独立
   来源，只有争议或用户经验问题才扩项。
 - 九份 `SKILL.md` 与 `SKILL_VERSIONS` 同步升 7.0.0；负控扩到 92 组。
 
@@ -52,8 +74,8 @@ diff 里显形。
 - **权属编码升级**：五键 frontmatter 保持不变，`push` 从布尔值改为作用域
   `false` / `ticket` / `all`。`RIGHTS`、S13 与负控同步，新增对 buildm 推 main、
   force push 和共享合流权的退化检测。
-- **四权重新划界**：实现与票分支发布权（buildDpt）≠ 验证权（verifyDpt）≠
-  合流与主线发布权（planDpt）≠ 调研与审计权（analysisDpt）。
+- **四权重新划界**：实现与票分支发布权（builddpt）≠ 验证权（verifydpt）≠
+  合流与主线发布权（plandpt）≠ 调研与审计权（analysisdpt）。
 - 九份 `SKILL.md` 与 `SKILL_VERSIONS` 同步升 6.0.0。负控仍为 86 组，原
   planm 独占票分支 push 的旧负控改为作用域越界负控。
 
@@ -77,7 +99,7 @@ diff 里显形。
   ticket 数全部并行派发。
 - **lean profile**：固定 `planm + builde + verifym`；verifye / deploye / buildm /
   plane / analysism 按需启用，verifym 可直接执行只读验收。
-- **调研按需**：只有外部证据、技术选型或独立审计需要时才启用 analysisDpt。
+- **调研按需**：只有外部证据、技术选型或独立审计需要时才启用 analysisdpt。
 - **默认异步**：常规门铃不等待，状态件按里程碑批量更新；只有硬依赖或用户要求
   当前回合结果时才显式等待。
 - 九份 `SKILL.md`、`SKILL_VERSIONS` 与负控回归同步升 5.2.0；负控 82 组。
@@ -142,8 +164,8 @@ S1–S22 编号、77 组负控与所有口径锚点的**含义**均不变，只�
   变量、`~/.agents/skills` 软链、`~/.claude/agents` / `~/.pi/agent/agents` /
   `~/.config/opencode/agents` 三处子代理定义）。未重装时按 `[SKILL_UNAVAILABLE]`
   口径直读 `SKILL.md`。
-- **组织两块**：**P&V 块**（定义需求 / 规划 / 验收）= planDpt + verifyDpt +
-  analysisDpt（6 角色）；**Builder 块**（构建实施）= buildDpt（3 角色）。两块不是
+- **组织两块**：**P&V 块**（定义需求 / 规划 / 验收）= plandpt + verifydpt +
+  analysisdpt（6 角色）；**Builder 块**（构建实施）= builddpt（3 角色）。两块不是
   新的权力层，四权分立仍是底线；契约组织表新增「所属块」列。
 - 本条之前的版本条目保留历史原貌（含当时的旧技能前缀与「四部门」说法），
   它们是已发生的事实，不随改名回改。
@@ -187,10 +209,10 @@ S1–S22 编号、77 组负控与所有口径锚点的**含义**均不变，只�
 
 ### 编制
 
-- 四部门：`planDpt`（planm / plane）、`buildDpt`（buildm / builde）、
-  `verifyDpt`（verifym / verifye / deploye）、`analysisDpt`（analysism / analysise）。
-- 四权分立：实现与 commit 权（buildDpt）≠ 验证权（verifyDpt）≠ 推送与合流权
-  （planDpt）≠ 调研与审计权（analysisDpt）。
+- 四部门：`plandpt`（planm / plane）、`builddpt`（buildm / builde）、
+  `verifydpt`（verifym / verifye / deploye）、`analysisdpt`（analysism / analysise）。
+- 四权分立：实现与 commit 权（builddpt）≠ 验证权（verifydpt）≠ 推送与合流权
+  （plandpt）≠ 调研与审计权（analysisdpt）。
 - 新增 `pvb-deploye`：PR 提交、testcase / CI / CD 执行归它，但**不 push、不 merge、
   不发布**。此前「发布」既无归属也无禁令，实际是谁都能做。
 - 经理仍是常驻 pane，子代理无 pane。
@@ -199,9 +221,9 @@ S1–S22 编号、77 组负控与所有口径锚点的**含义**均不变，只�
 
 - frontmatter 声明键从四键扩成 **五键** `pane / push / merge / commit / pr`，
   `pr` 单列出来盯住「提 PR 不是合流」这条缝。
-- 产物链改为单向 spec 驱动：grill → plane 起草（不落盘）→ 委托 analysisDpt 调研 →
+- 产物链改为单向 spec 驱动：grill → plane 起草（不落盘）→ 委托 analysisdpt 调研 →
   planm 固化 `spec{seq}`（含 `{seq}.acc{M}`）→ buildm `to-tickets` → builde 并行实施
-  → planm 先推票分支 → verifyDpt 验收 + deploye 跑流水线 → PASS 后 planm 合流。
+  → planm 先推票分支 → verifydpt 验收 + deploye 跑流水线 → PASS 后 planm 合流。
 - **不写 PRD**：产品规格只存 spec 文档。新增 S18 机检。
 - 无依赖工单派满并行且不少于 4 个 builde，写进契约与 planm / buildm 两处锚点。
 - 目录改为 `docs/plan/spec`、`docs/build`、`docs/verify`、`docs/analysis`、

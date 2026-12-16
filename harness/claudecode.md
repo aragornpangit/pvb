@@ -15,7 +15,7 @@
 ```bash
 cd "$(git rev-parse --show-toplevel)"   # 套件根，挪位置不用改脚本
 mkdir -p ~/.claude/agents
-for s in plane builde verifye deploye analysise; do
+for s in builde deploye analysise; do
   ln -sfn "$PWD/harness/agents/claudecode/pvb-$s.md" ~/.claude/agents/pvb-$s.md
 done
 ```

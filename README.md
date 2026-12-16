@@ -2,28 +2,28 @@
 
 主运行时是 **Herdr**，次运行时是 **Orca**；主要 harness 是 **Codex / Pi / OpenCode**。身份、寻址和通信见 `herdr.md` 与 `orca.md`。
 
-四个经理是常驻 Herdr agent，各占一个 pane；五个子代理无 pane。组织分两块：**P&V**（定义需求 / 规划 / 验收）与 **Builder**（构建实施）；每项权力归一个部门，谁都不能自己判自己。
+四个经理是常驻 Herdr agent，各占一个 pane；三个子代理无 pane。组织分两块：**P&V**（定义需求 / 规划 / 验收）与 **Builder**（构建实施）；每项权力归一个部门，谁都不能自己判自己。
 
 ## 组织
 
-两块四部门九个角色。**P&V 块** = planDpt + verifyDpt + analysisDpt（6 角色）；**Builder 块** = buildDpt（3 角色）。两块不是新的权力层，四权分立仍是底线。
+两块四部门七个角色。**P&V 块** = plandpt + verifydpt + analysisdpt（5 角色）；**Builder 块** = builddpt（2 角色）。两块不是新的权力层，四权分立仍是底线。
 
 | 部门 | 经理（常驻 Herdr agent） | 子代理（无 pane） | 所属块 |
 |---|---|---|---|
-| planDpt 规划设计 | `pvb-planm` | `pvb-plane` | P&V |
-| buildDpt 构建实现 | `pvb-buildm` | `pvb-builde` | Builder |
-| verifyDpt 验收发布 | `pvb-verifym` | `pvb-verifye` · `pvb-deploye` | P&V |
-| analysisDpt 调研分析 | `pvb-analysism` | `pvb-analysise` | P&V |
+| plandpt 规划设计 | `pvb-planm` | —（spec 直接起草） | P&V |
+| builddpt 构建实现 | `pvb-buildm` | `pvb-builde` | Builder |
+| verifydpt 验收发布 | `pvb-verifym` | `pvb-deploye` | P&V |
+| analysisdpt 调研分析 | `pvb-analysism` | `pvb-analysise` | P&V |
 
-四权分立（一部门一权，不跨部门兼权）：实现与票分支发布权（Builder 块的 buildDpt）≠ 验证权（P&V 块的 verifyDpt）≠ 合流与主线发布权（P&V 块的 planDpt）≠ 调研与审计权（P&V 块的 analysisDpt）。
-具体落点：`git commit` 由 builde 落、buildm 核对并只推当前票分支；main 的 merge 与 push 只归 planm，lean 模式没有 buildm 时由 planm 代推当前票分支；testcase / CI / staging CD 与 PR 提交归 verifyDpt（verifym 判 PASS、deploye 跑流水线并提 PR）；生产发布与回滚不属任何角色，只出清单交用户裁定。
+四权分立（一部门一权，不跨部门兼权）：实现与票分支发布权（Builder 块的 builddpt）≠ 验证权（P&V 块的 verifydpt）≠ 合流与主线发布权（P&V 块的 plandpt）≠ 调研与审计权（P&V 块的 analysisdpt）。
+具体落点：`git commit` 由 builde 落、buildm 核对并只推当前票分支且直投 verifym 启动验证；main 的 merge 与 push 只归 planm，lean 模式没有 buildm 时由 planm 代推当前票分支并派 verifym；本地验收由 verifym 直接执行并判 PASS，testcase / CI / staging CD 与 PR 提交归 verifydpt（deploye 跑流水线并提 PR）；生产发布与回滚不属任何角色，只出清单交用户裁定。
 
 这套划分不是只写在文档里：每个 `SKILL.md` 的 frontmatter 用 `pane` / `push_ticket` / `push_main` / `merge` / `commit` / `pr` 六键自报权限；planm 的票分支推送明确标为 lean 兜底，buildm 只允许当前票分支，主线推送只归 planm。机检拿脚本内的 `RIGHTS` 期望表逐角色比对，声明与正文表述不一致即 FAIL。
 
 ## 执行模式
 
-- **full**：九个角色全开，适合跨模块、高风险、多票并行或需要发布审计的工作。
-- **lean**：固定 `planm + builde + verifym`。verifym 可直接跑只读验收；verifye、deploye、buildm、plane、analysism 按需启用，PASS/FAIL 结论权仍只归 verifym。
+- **full**：七个角色全开，适合跨模块、高风险、多票并行或需要发布审计的工作；spec 仍由 planm 直接起草，本地验收由 verifym 直接执行。
+- **lean**：固定 `planm + builde + verifym`。verifym 直接跑本地只读验收；deploye、buildm、analysism 按需启用，PASS/FAIL 结论权仍只归 verifym。
 - 调研只在外部证据、技术选型或独立审计确有需要时启用，不作为默认步骤。
 
 ## 产物链（spec 驱动）
@@ -32,16 +32,16 @@
 
 ```
 用户 grill ←planm→ 意图澄清
-   → lean/低风险由 planm 直接起草；full/高风险按需由 plane 起草草案
-   → 按需委托 analysisDpt 调研 → research report（不需要则跳过）
-   → planm 固化 spec{seq} 落 docs/plan/spec/（含验收标准 {seq}.acc{M}）
+   → planm 直接用 to-spec 起草并固化 spec{seq} 落 docs/plan/spec/（含验收标准 {seq}.acc{M}）
+   → 按需委托 analysisdpt 调研 → research report（不需要则跳过）
    → full 由 buildm 拆票派发；lean 由 planm 直接派生 builde
    → 所有真实独立工单并行实施，不设固定最低代理人数，并 commit
-   → full 由 buildm 先推当前票分支；lean 由 planm 代推 → verifye 验收与 deploye 的 CI/PR 并行
-   → PASS 后 planm merge 并 push main
+   → full 由 buildm 推当前票分支后直投 verifym（抄送 planm）；lean 由 planm 代推并派 verifym
+   → verifym 直接跑本地 acc + Standards/Spec，按需并行派生 deploye 跑 CI/PR
+   → PASS 后 planm merge、只跑受影响集成门并 push main
 ```
 
-门铃默认异步；状态件按里程碑批量更新。full 模式下 verifym 把实现缺陷直通 buildm；lean 模式只向 planm 发 `dispatch-builde` 请求，由 planm 机械派发，不重新解释或等待审批。
+门铃默认异步，一次派发写全、不回复空回执；状态件按里程碑批量更新。门不重复跑：builde 跑定向门，buildm 只核证据，verifym 是唯一权威验收，planm 合并后只跑受影响集成门。full 模式下 verifym 把实现缺陷直通 buildm；lean 模式只向 planm 发 `dispatch-builde` 请求，由 planm 机械派发，不重新解释或等待审批。
 
 ## 层级
 
@@ -51,7 +51,7 @@
 
 ## 多 harness 子代理定义
 
-五个子代理（plane / builde / verifye / deploye / analysise）在四家 harness 上以不同机制派生，差异集中记在 `harness/<name>.md`，机器事实集中在 `scripts/harness-matrix.py`：
+三个子代理（builde / deploye / analysise）在四家 harness 上以不同机制派生，差异集中记在 `harness/<name>.md`，机器事实集中在 `scripts/harness-matrix.py`：
 
 | harness | 技能发现 | 子代理机制 | 定义目录 |
 |---|---|---|---|
@@ -72,16 +72,16 @@ python3 scripts/gen-harness-agents.py --check   # 只比对
 ## npx skills 发现/试用（三家 harness；生产安装请用下一节软链法）
 
 > **⚠️ 只用于发现与试用，不要拿它做生产安装。** `skills@1.11.0` 默认装的是**拷贝**不是软链：
-> 本地改技能不会自动生效；它只装 9 份 `SKILL.md`，不装 20 个子代理定义。
+> 本地改技能不会自动生效；它只装 7 份 `SKILL.md`，不装 12 个子代理定义。
 > （历史上它还多一个坑：它会把目录名强制小写化，而旧版角色名是 `pvb-planM` 这种大小写
 > 混写，小写后与 `name:` 及子代理定义的引用名不符，按名加载即断。5.0.0 起角色名原生全小写，
 > 这条冲突已消失，但上面两条仍使它不适合生产安装。）
 > 需要真正可用的安装，直接用下一节「装到本机（软链，不拷贝）」。
 
-`skills@1.11.0` 需要 Node.js 22.20+，可列出/拉取本仓技能（2026-12-15 实测 `-l` 列出 9 个 `pvb-*`）：
+`skills@1.11.0` 需要 Node.js 22.20+，可列出/拉取本仓技能（2026-12-15 实测 `-l` 列出 7 个 `pvb-*`）：
 
 ```bash
-npx -y skills@1.11.0 add aragornpangit/pvb -l     # 只列，列出 9 个 pvb-* 技能
+npx -y skills@1.11.0 add aragornpangit/pvb -l     # 只列，列出 7 个 pvb-* 技能
 
 # `-g` 必须保留：否则会写当前仓库，而不是临时 HOME
 TMPHOME=$(mktemp -d)
@@ -94,13 +94,13 @@ agent 键是 `codex` / `opencode` / `pi`，不是技能角色名。每次只选�
 
 这条命令还有两个限制：
 
-1. **只装 9 份 `SKILL.md`，不装 20 个 agent 子代理定义**，也不改外部技能。缺了子代理定义时，经理派活只能靠模型临场猜。
+1. **只装 7 份 `SKILL.md`，不装 12 个 agent 子代理定义**，也不改外部技能。缺了子代理定义时，经理派活只能靠模型临场猜。
 2. 全局安装写入所选 agent 的技能目录；`-a codex` 实测走 universal 根 `~/.agents/skills/`。实测输出：
 
 ```
 ✓ pvb-planm (copied) → ~/.agents/skills/pvb-planm
 ✓ pvb-builde (copied) → ~/.agents/skills/pvb-builde
-... 共 9 个
+... 共 7 个
 ```
 
 `npx skills` 装的是拷贝，且只覆盖 `SKILL.md`：拿来试用够用，长期用请直接走下一节的软链方案（改本仓即刻生效，子代理定义也一起挂上）。
@@ -108,7 +108,7 @@ agent 键是 `codex` / `opencode` / `pi`，不是技能角色名。每次只选�
 ## 装到本机（软链，不拷贝）
 
 ```bash
-SKILLS="pvb-planm pvb-plane pvb-buildm pvb-builde pvb-verifym pvb-verifye pvb-deploye pvb-analysism pvb-analysise"
+SKILLS="pvb-planm pvb-buildm pvb-builde pvb-verifym pvb-deploye pvb-analysism pvb-analysise"
 
 # 从本仓所在目录推导源路径，套件挪位置不用改脚本
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
@@ -127,7 +127,7 @@ codex 的 `~/.codex/skills` 与 `~/.agents/skills` 同扫，注意不要在两�
 子代理定义另装：
 
 ```bash
-AGENTS="plane builde verifye deploye analysise"
+AGENTS="builde deploye analysise"
 mkdir -p ~/.claude/agents ~/.codex/agents ~/.config/opencode/agents ~/.pi/agent/agents
 for s in $AGENTS; do
   ln -sfn "$SRC/harness/agents/claudecode/pvb-$s.md" ~/.claude/agents/pvb-$s.md
@@ -139,7 +139,7 @@ done
 
 引用而不 vendored 的外部技能（`grill-with-docs` / `grilling` / `to-spec` / `to-tickets` / `implement-spec` / `implement` / `tdd` / `research` / `pr`）须另装。可用重复 `-s` 按实际 harness 安装：
 
-角色绑定固定为：`analysise → research`；叶子角色不调用会派生 reviewer 的 `code-review`，builde / verifye 使用内联 Standards / Spec 两轴清单。
+角色绑定固定为：`analysise → research`；叶子角色不调用会派生 reviewer 的 `code-review`，builde / verifym 使用内联 Standards / Spec 两轴清单。
 
 使用 Orca 次运行时时另装其版本匹配技能：
 
@@ -182,7 +182,7 @@ mkdir -p docs/plan/spec docs/build docs/verify docs/analysis docs/handoff \
 
 复制件是目标项目的契约快照；升级套件时先 diff 再显式更新，不静默覆盖项目定制。
 
-`docs/plan/spec/` 放被验证的 spec：planm 起草、经用户批准后落盘，是唯一写者；buildDpt / verifyDpt / analysisDpt 只读。
+`docs/plan/spec/` 放被验证的 spec：planm 起草、经用户批准后落盘，是唯一写者；builddpt / verifydpt / analysisdpt 只读。
 子代理没有收件箱：经理直接派生它、它直接回报。
 
 工具白名单只能收窄部分能力，不能替代操作系统沙箱。只读角色即便没有 `Edit` / `Write`，其 `Bash` 仍可能写文件；需要强制隔离时，应同时使用 runtime sandbox、hooks 或独立用户。技能中的写权声明是协作契约，不是安全沙箱本身。
@@ -191,7 +191,7 @@ mkdir -p docs/plan/spec docs/build docs/verify docs/analysis docs/handoff \
 
 ```bash
 python3 scripts/check-suite.py            # S1–S23
-python3 scripts/run-negative.py           # 负控回归：97 组变异必须全部让机检变红
+python3 scripts/run-negative.py           # 负控回归：102 组变异必须全部让机检变红
 python3 scripts/gen-harness-agents.py --check  # 子代理定义生成物不漂移
 ```
 
@@ -220,16 +220,14 @@ LICENSE                     MIT 使用许可
 herdr.md                    主运行时身份、寻址、通信与等待契约
 orca.md                     次运行时 CLI、terminal handle、orchestration 契约
 pvb-planm/SKILL.md          规划设计部门经理
-pvb-plane/SKILL.md          规划工程师（子代理）
 pvb-buildm/SKILL.md         构建实现部门经理
 pvb-builde/SKILL.md         构建工程师（子代理）
 pvb-verifym/SKILL.md        验收发布部门经理
-pvb-verifye/SKILL.md        验证工程师（子代理）
 pvb-deploye/SKILL.md        部署工程师（子代理，跑 CI、staging/preprod CD、提 PR）
 pvb-analysism/SKILL.md      调研分析部门经理
 pvb-analysise/SKILL.md      调研与分析工程师（子代理）
 scripts/check-suite.py         结构机检（S1–S23）
-scripts/run-negative.py        负控回归（97 组，证明机检抓得住错误）
+scripts/run-negative.py        负控回归（102 组，证明机检抓得住错误）
 scripts/harness-matrix.py      四 harness 矩阵（机器单一来源）
 scripts/gen-harness-agents.py  子代理定义生成物写盘/漂移校验
 scripts/pre-commit             提交前钩子（装到 .git/hooks/pre-commit）

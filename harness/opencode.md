@@ -17,12 +17,12 @@
 ```bash
 cd "$(git rev-parse --show-toplevel)"   # 套件根，挪位置不用改脚本
 mkdir -p ~/.config/opencode/agents
-for s in plane builde verifye deploye analysise; do
+for s in builde deploye analysise; do
   ln -sfn "$PWD/harness/agents/opencode/pvb-$s.md" ~/.config/opencode/agents/pvb-$s.md
 done
 ```
 
-- **agent ID = 文件名去掉 `.md`，大小写原样保留**（`pvb-plane.md` → `pvb-plane`）。故 `pvb-` 前缀与角色名可直接沿用，与技能名逐字同名。
+- **agent ID = 文件名去掉 `.md`，大小写原样保留**（`pvb-builde.md` → `pvb-builde`）。故 `pvb-` 前缀与角色名可直接沿用，与技能名逐字同名。
 - frontmatter 字段（`additionalProperties: false`，写错键直接报错）：`model, request, system, description, mode(subagent|primary|all), hidden, color, steps, disabled, permissions`。**没有 `prompt`（是 `system`）、没有 `name`（ID 由文件名派生）**。
 - 权限：`permissions:` 是规则数组，每条 `{action, resource, effect}`，**最后匹配者胜**，无规则匹配时默认 `ask`。`action` 可用 `read / edit / glob / grep / shell / subagent / skill / webfetch / websearch / external_directory / <server>_<tool>`；`*` 通配任意长度（含 `/`）。
 - 核对通道：写入定义文件后 `opencode api GET /api/agent` 的 `data[].id` 里出现该 ID，才算真被发现。
